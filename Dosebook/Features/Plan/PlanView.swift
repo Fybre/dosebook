@@ -104,6 +104,9 @@ struct ProtocolCard: View {
     var nowMs: Millis
     var onEdit: () -> Void
     @State private var confirmDelete = false
+    @State private var naming = false
+    @State private var renameId: String?
+    @State private var groupName = ""
 
     var body: some View {
         let p = protocol_
@@ -119,6 +122,7 @@ struct ProtocolCard: View {
                     HStack(spacing: 6) {
                         NavigationLink(value: p.peptideId) { Text(peptide?.name ?? p.peptideId).font(.headline) }
                             .buttonStyle(.plain)
+                        if let g = store.data.group(of: p.id) { Pill(text: g.name, tone: .neutral) }
                         if !p.active || isPaused(p, nowMs) { Pill(text: t("plan_paused")) }
                         else if let run { Pill(text: runBadgeText(run), tone: .sky) }
                         if let bands, let current {
@@ -133,6 +137,22 @@ struct ProtocolCard: View {
                     Button(action: onEdit) { Label(t("plan_edit_protocol"), systemImage: "pencil") }
                     Button { store.mutate { $0.updateProtocol(p.id) { $0.active.toggle() } } } label: {
                         Label(p.active ? t("plan_pause_protocol") : t("plan_resume_protocol"), systemImage: p.active ? "pause" : "play")
+                    }
+                    // Doses with no injection site can be logged together; a site has to be chosen each time.
+                    if canJoinGroup(p) {
+                        let current = store.data.group(of: p.id)
+                        Menu {
+                            ForEach(store.data.liveProtocolGroups.filter { $0.id != current?.id }) { g in
+                                Button(g.name) { store.mutate { $0.addToGroup(p.id, groupId: g.id) } }
+                            }
+                            Button { groupName = ""; renameId = nil; naming = true } label: { Label(t("ios_group_new"), systemImage: "plus") }
+                        } label: { Label(t("ios_group_add"), systemImage: "square.stack") }
+                        if let current {
+                            Button { store.mutate { $0.removeFromGroup(p.id) } } label: {
+                                Label(t("ios_group_remove", ["name": .string(current.name)]), systemImage: "minus.circle")
+                            }
+                            Button { groupName = current.name; renameId = current.id; naming = true } label: { Label(t("ios_group_rename"), systemImage: "pencil") }
+                        }
                     }
                     Button(role: .destructive) { confirmDelete = true } label: { Label(t("plan_delete_named", ["name": .string(p.name)]), systemImage: "trash") }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
@@ -163,6 +183,16 @@ struct ProtocolCard: View {
         }
         .card()
         .opacity(p.active ? 1 : 0.6)
+        .alert(t("ios_group_name_title"), isPresented: $naming) {
+            TextField(t("ios_group_name_placeholder"), text: $groupName)
+            Button(t("save")) {
+                let name = groupName
+                store.mutate { d in
+                    if let id = renameId { d.renameGroup(id, to: name) } else { d.addToGroup(p.id, newName: name) }
+                }
+            }
+            Button(t("cancel"), role: .cancel) {}
+        }
         .confirmationDialog(t("plan_delete_named", ["name": .string(p.name)]), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(t("plan_delete_named", ["name": .string(p.name)]), role: .destructive) { store.mutate { $0.removeProtocol(p.id) } }
         }

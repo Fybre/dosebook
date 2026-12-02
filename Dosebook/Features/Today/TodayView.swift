@@ -20,6 +20,8 @@ struct TodayView: View {
     @State private var lastQuickLog: (id: String, name: String, dose: String, at: Millis)?
     /// The dose just skipped, so a slip can be taken back.
     @State private var lastSkip: (id: String, name: String, shownAt: Millis)?
+    /// The doses just logged together from a group card, so they can be taken back together.
+    @State private var lastGroupLog: (ids: [String], name: String, at: Millis)?
     @State private var logRequest: LogRequest?
     @State private var confirmEarly: String?
     @State private var addingVial: VialFor?
@@ -82,7 +84,10 @@ struct TodayView: View {
                     quickLogNote(q, track: track, data: c.data)
                 }
                 if let k = lastSkip { skipNote(k) }
-                ForEach(c.attention) { attentionRow($0, logs: c.mine.logs) }
+                if let g = lastGroupLog { groupLogNote(g) }
+                let grouped = groupedIds(c.data)
+                ForEach(c.data.liveProtocolGroups) { groupCard($0, c) }
+                ForEach(c.attention.filter { !grouped.contains($0.id) }) { attentionRow($0, logs: c.mine.logs) }
             }
             ForEach(panels.filter { !$0.isToday }, id: \.self) { panelView($0, c) }
         }
@@ -103,7 +108,10 @@ struct TodayView: View {
             case .interactions:
                 if !mine.protocols.isEmpty, c.active.count >= 2 { StackWarningsView(compact: true, nowMs: now).card() }
             case .laterToday:
-                if !mine.protocols.isEmpty { laterToday(c.tracks, logs: mine.logs, attention: c.attention) }
+                if !mine.protocols.isEmpty {
+                    let grouped = groupedIds(data)
+                    laterToday(c.tracks.filter { !grouped.contains($0.id) }, logs: mine.logs, attention: c.attention)
+                }
             case .comingUp:
                 if !c.active.isEmpty { UpcomingView(nowMs: now, comingUp: true) }
             case .chart:
@@ -117,7 +125,9 @@ struct TodayView: View {
             case .protocols:
                 if !mine.protocols.isEmpty {
                     Text(t("now_active_protocols").uppercased()).font(.caption.bold()).foregroundStyle(.secondary).id("protocols")
-                    ForEach(Self.ordered(c.tracks, data: data, now: now)) { protocolCard($0, data: data).id("proto-\($0.protocol_.peptideId)") }
+                    let grouped = groupedIds(data)
+                    ForEach(Self.ordered(c.tracks.filter { !grouped.contains($0.id) }, data: data, now: now)) { protocolCard($0, data: data).id("proto-\($0.protocol_.peptideId)") }
+                    ForEach(data.liveProtocolGroups) { groupSummary($0, c) }
                 }
             case .oneOffs: oneOffCard(c)
             case .weight: WeightCard(now: now).id("cards")
@@ -186,7 +196,13 @@ struct TodayView: View {
             catch { return }
             if lastSkip?.id == k.id { lastSkip = nil }
         }
-        .onChange(of: store.data.activeProfileId) { lastQuickLog = nil; lastSkip = nil }
+        .task(id: lastGroupLog?.ids.first) {
+            guard let g = lastGroupLog else { return }
+            do { try await Task.sleep(for: .milliseconds(max(0, g.at + 15_000 - nowMillis()))) }
+            catch { return }
+            if lastGroupLog?.ids.first == g.ids.first { lastGroupLog = nil }
+        }
+        .onChange(of: store.data.activeProfileId) { lastQuickLog = nil; lastSkip = nil; lastGroupLog = nil }
         .onChange(of: logDoseRequests) { _, _ in answerLogDoseRequest() }
         .onAppear {
             now = nowMillis()
@@ -204,6 +220,162 @@ struct TodayView: View {
             NavigationStack { LogDoseSheet(defaultPeptideId: req.peptideId, anySite: req.anySite, onLogged: noteLogged) }
         }
         .sheet(item: $addingVial) { v in NavigationStack { AddVialForm(startingPeptideId: v.peptideId, alreadyMixed: v.mixed) } }
+    }
+
+    // MARK: Groups
+
+    /// Every protocol that is in a group, so it is left out of the rows and cards of its own.
+    private func groupedIds(_ data: AppData) -> Set<String> {
+        Set(data.liveProtocolGroups.flatMap(\.protocolIds))
+    }
+
+    /// A group's members that are due or overdue, and those with a dose later today.
+    private func groupMembers(_ g: ProtocolGroup, _ c: NowContent) -> (due: [Track], later: [(track: Track, at: Millis)]) {
+        let members = c.tracks.filter { g.protocolIds.contains($0.id) }
+        let due = members.filter { $0.due.state == .overdue || $0.due.state == .dueNow }
+            .sorted { ($0.due.at ?? Double.infinity) < ($1.due.at ?? Double.infinity) }
+        let dueIds = Set(due.map(\.id))
+        let later = members.filter { !dueIds.contains($0.id) }.compactMap { track -> (track: Track, at: Millis)? in
+            unloggedDoseTimes(track.protocol_, logsForProtocol(track.protocol_, c.mine.logs), now, endOfLocalDay(now)).first.map { (track, $0) }
+        }.sorted { $0.at < $1.at }
+        return (due, later)
+    }
+
+    /// One card for a group: what is due now, with a single button to log it all, and what comes later today.
+    @ViewBuilder private func groupCard(_ g: ProtocolGroup, _ c: NowContent) -> some View {
+        let m = groupMembers(g, c)
+        if !m.due.isEmpty || !m.later.isEmpty {
+            let overdue = m.due.contains { $0.due.state == .overdue }
+            let tone: Tone = m.due.isEmpty ? .neutral : (overdue ? .rose : .tangerine)
+            VStack(alignment: .leading, spacing: 10) {
+                AdaptiveStack(spacing: 6) {
+                    Pill(text: m.due.isEmpty ? t("now_later_today") : t(overdue ? "due_overdue" : "due_now"), tone: tone)
+                    Image(systemName: "square.stack").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(g.name).font(.subheadline.weight(.semibold))
+                    Text(t("ios_group_items", ["n": .number(Double(m.due.count + m.later.count))])).font(.caption).foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(m.due) { track in
+                        groupLine(track, time: track.due.at, dimmed: false)
+                    }
+                    ForEach(m.later, id: \.track.id) { row in
+                        groupLine(row.track, time: row.at, dimmed: true)
+                    }
+                }
+                if !m.due.isEmpty {
+                    Button { logGroup(g, m.due) } label: { Label(t("ios_group_log_all", ["n": .number(Double(m.due.count))]), systemImage: "plus") }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
+            .card()
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(tone.color.opacity(m.due.isEmpty ? 0.2 : 0.45)))
+            .contextMenu {
+                if !m.due.isEmpty {
+                    Button { logGroup(g, m.due) } label: { Label(t("ios_group_log_all", ["n": .number(Double(m.due.count))]), systemImage: "plus") }
+                    Button { skipGroup(g, m.due) } label: { Label(t("ios_group_skip_all"), systemImage: "arrow.uturn.right.circle") }
+                }
+            }
+            .accessibilityAction(named: Text(t("ios_group_log_all", ["n": .number(Double(m.due.count))]))) { if !m.due.isEmpty { logGroup(g, m.due) } }
+        }
+    }
+
+    /// One member of a group: tap it to open that dose on its own.
+    private func groupLine(_ track: Track, time: Millis?, dimmed: Bool) -> some View {
+        Button { logRequest = LogRequest(peptideId: track.protocol_.peptideId) } label: {
+            HStack(spacing: 8) {
+                Circle().fill(track.tone.color).frame(width: 7, height: 7)
+                Text(track.name).font(.subheadline.weight(.medium))
+                Text(doseLabel(track.targetMcg, track.peptide)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                Spacer()
+                if let time { Text(formatTime(time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+            }
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(dimmed ? 0.55 : 1)
+    }
+
+    /// Where the group's members are shown with the other protocols, as one compact card.
+    @ViewBuilder private func groupSummary(_ g: ProtocolGroup, _ c: NowContent) -> some View {
+        let members = c.tracks.filter { g.protocolIds.contains($0.id) }
+        if !members.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.stack").foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(g.name).font(.headline)
+                }
+                ForEach(members) { track in
+                    HStack(spacing: 8) {
+                        Circle().fill(track.tone.color).frame(width: 7, height: 7)
+                        NavigationLink(value: track.protocol_.peptideId) { Text(track.name).font(.subheadline.weight(.medium)) }.buttonStyle(.plain)
+                        Text(doseLabelPerDay(track.targetMcg, track.perDay, track.peptide)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
+                        Spacer()
+                        if let at = track.due.at { Text(relativeTime(at, nowMs: now)).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+            }
+            .card()
+        }
+    }
+
+    /// Logs every dose that is due now in one go, each as its own entry, so stock and history are as if logged singly.
+    private func logGroup(_ g: ProtocolGroup, _ due: [Track]) {
+        let loggedAt = nowMillis()
+        let ids = store.mutate { d -> [String] in
+            due.map { track in
+                d.addLog(DoseLog(id: "", profileId: "", protocolId: track.protocol_.id, peptideId: track.protocol_.peptideId, at: loggedAt,
+                                 doseMcg: track.targetMcg, route: track.protocol_.route, site: nil))
+            }
+        }
+        lastQuickLog = nil; lastSkip = nil
+        lastGroupLog = (ids, g.name, loggedAt)
+        now = nowMillis()
+    }
+
+    /// Skips every dose that is due now, dated when each was due.
+    private func skipGroup(_ g: ProtocolGroup, _ due: [Track]) {
+        let ids = store.mutate { d -> [String] in
+            due.map { track in
+                d.addLog(DoseLog(id: "", profileId: "", protocolId: track.protocol_.id, peptideId: track.protocol_.peptideId, at: track.due.at ?? nowMillis(),
+                                 doseMcg: track.targetMcg, route: track.protocol_.route, skipped: true))
+            }
+        }
+        lastQuickLog = nil
+        lastSkip = nil
+        lastGroupLog = (ids, g.name, nowMillis())
+        now = nowMillis()
+    }
+
+    private func groupLogNote(_ g: (ids: [String], name: String, at: Millis)) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(t("ios_group_logged", ["n": .number(Double(g.ids.count)), "name": .string(g.name)])).font(.subheadline)
+                        Text(formatTime(g.at)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                } icon: {
+                    Image(systemName: "checkmark").foregroundStyle(Tone.leaf.color).accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                Button { lastGroupLog = nil } label: {
+                    Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(t("dismiss"))
+            }
+            Button {
+                store.mutate { d in g.ids.forEach { d.removeLog($0) } }
+                lastGroupLog = nil
+                now = nowMillis()
+            } label: {
+                Text(t("now_undo")).frame(minWidth: 72, minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.bordered)
+        }
+        .card()
     }
 
     /// A part of a blend: its status, level and, if it has one, its timeline, as a single compound's card shows.

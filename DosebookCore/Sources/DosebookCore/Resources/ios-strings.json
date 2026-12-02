@@ -490,7 +490,17 @@
     "ios_stock_oil_hint": "An oil or solution that comes already made up, like testosterone in oil. There is no water to add, and it keeps to the date on the label. Enter the strength per mL and the volume of the bottle.",
     "ios_ccf_strength_per_ml": "Usual strength",
     "ios_ccf_strength_hint": "As on the label. It fills in when you add stock.",
-    "ios_ccf_bottle_ml": "Usual bottle size"
+    "ios_ccf_bottle_ml": "Usual bottle size",
+    "ios_group_add": "Add to group",
+    "ios_group_new": "New group…",
+    "ios_group_remove": "Remove from {name}",
+    "ios_group_rename": "Rename group",
+    "ios_group_name_title": "Group name",
+    "ios_group_name_placeholder": "Daily tablets",
+    "ios_group_items": "{n} today",
+    "ios_group_log_all": "Log all {n}",
+    "ios_group_skip_all": "Skip all",
+    "ios_group_logged": "{n} logged from {name}."
   },
   "de": {
     "mac_updates_title": "App-Updates",
@@ -983,7 +993,17 @@
     "ios_stock_oil_hint": "Ein Öl oder eine Lösung, die gebrauchsfertig geliefert wird, etwa Testosteron in Öl. Es wird kein Wasser zugegeben, und es gilt das Datum auf dem Etikett. Gib die Stärke pro mL und das Volumen der Flasche an.",
     "ios_ccf_strength_per_ml": "Übliche Stärke",
     "ios_ccf_strength_hint": "Wie auf dem Etikett. Wird beim Hinzufügen von Bestand vorausgefüllt.",
-    "ios_ccf_bottle_ml": "Übliche Flaschengröße"
+    "ios_ccf_bottle_ml": "Übliche Flaschengröße",
+    "ios_group_add": "Zu Gruppe hinzufügen",
+    "ios_group_new": "Neue Gruppe …",
+    "ios_group_remove": "Aus „{name}“ entfernen",
+    "ios_group_rename": "Gruppe umbenennen",
+    "ios_group_name_title": "Gruppenname",
+    "ios_group_name_placeholder": "Tägliche Tabletten",
+    "ios_group_items": "{n} heute",
+    "ios_group_log_all": "Alle {n} erfassen",
+    "ios_group_skip_all": "Alle überspringen",
+    "ios_group_logged": "{n} aus „{name}“ erfasst."
   },
   "sl": {
     "mac_updates_title": "Posodobitve aplikacije",
@@ -1484,7 +1504,17 @@
     "ios_stock_oil_hint": "Olje ali raztopina, ki je že pripravljena, na primer testosteron v olju. Vode ni treba dodati, velja datum na etiketi. Vnesite jakost na mL in prostornino stekleničke.",
     "ios_ccf_strength_per_ml": "Običajna jakost",
     "ios_ccf_strength_hint": "Kot na etiketi. Izpolni se ob dodajanju zaloge.",
-    "ios_ccf_bottle_ml": "Običajna velikost stekleničke"
+    "ios_ccf_bottle_ml": "Običajna velikost stekleničke",
+    "ios_group_add": "Dodaj v skupino",
+    "ios_group_new": "Nova skupina …",
+    "ios_group_remove": "Odstrani iz skupine {name}",
+    "ios_group_rename": "Preimenuj skupino",
+    "ios_group_name_title": "Ime skupine",
+    "ios_group_name_placeholder": "Dnevne tablete",
+    "ios_group_items": "{n} danes",
+    "ios_group_log_all": "Zabeleži vseh {n}",
+    "ios_group_skip_all": "Preskoči vse",
+    "ios_group_logged": "{n} zabeleženih iz skupine {name}."
   },
   "pl": {
     "mac_updates_title": "Aktualizacje aplikacji",
@@ -1985,6 +2015,16 @@
     "ios_stock_oil_hint": "Olej lub roztwór sprzedawany gotowy, na przykład testosteron w oleju. Nie dodaje się wody, obowiązuje data z etykiety. Podaj stężenie na mL i objętość butelki.",
     "ios_ccf_strength_per_ml": "Zwykłe stężenie",
     "ios_ccf_strength_hint": "Jak na etykiecie. Uzupełnia się przy dodawaniu zapasu.",
-    "ios_ccf_bottle_ml": "Zwykła wielkość butelki"
+    "ios_ccf_bottle_ml": "Zwykła wielkość butelki",
+    "ios_group_add": "Dodaj do grupy",
+    "ios_group_new": "Nowa grupa…",
+    "ios_group_remove": "Usuń z grupy {name}",
+    "ios_group_rename": "Zmień nazwę grupy",
+    "ios_group_name_title": "Nazwa grupy",
+    "ios_group_name_placeholder": "Codzienne tabletki",
+    "ios_group_items": "{n} dziś",
+    "ios_group_log_all": "Zapisz wszystkie ({n})",
+    "ios_group_skip_all": "Pomiń wszystkie",
+    "ios_group_logged": "Zapisano {n} z grupy {name}."
   }
 }
