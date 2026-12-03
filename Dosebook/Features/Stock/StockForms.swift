@@ -88,6 +88,8 @@ struct AddVialForm: View {
     /// From the calculator: the strength of the vial and the water mixed into it.
     var startingStrengthMg: Double? = nil
     var startingWaterMl: Double? = nil
+    /// From the calculator, for a ready-made oil: the label's strength per mL (the volume is `startingWaterMl`).
+    var startingConcMgMl: Double? = nil
     /// Editing keeps the compound, profile, order and dose-history links intact.
     var editingVial: Vial?
 
@@ -366,6 +368,7 @@ struct AddVialForm: View {
             choose(startingPeptideId ?? store.data.allPeptides.first?.id ?? "")
             if let strength = startingStrengthMg, strength > 0 { strengthMg = strength }
             if let water = startingWaterMl, water > 0 { ml = water }
+            if let conc = startingConcMgMl, conc > 0, liquidOK { readyMade = true; concMgMl = conc; syncLiquidTotal() }
             if alreadyMixed && !tablets { state = .reconstituted }
             if scanFirst { scanning = true }
         }

@@ -313,7 +313,7 @@ private struct RemindersSection: View {
         let data = store.data
         let reminders = data.settings.reminders ?? DEFAULT_REMINDERS
         let armed = remindersFor(protocols: data.mine.protocols, logs: data.mine.logs, peptides: data.allPeptides, settings: reminders, nowMs: nowMillis()) { p, at, mcg in
-            drawAmountText(data, peptideId: p.peptideId, doseMcg: mcg, route: p.route, nowMs: at)
+            drawAmountText(data, peptideId: p.peptideId, doseMcg: mcg, route: p.route, nowMs: at, protocolId: p.id)
         }
         Section {
             #if os(macOS)

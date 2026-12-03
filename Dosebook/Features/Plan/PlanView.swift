@@ -286,7 +286,7 @@ struct UpcomingView: View {
                                 }
                                 HStack(spacing: 6) {
                                     Text(doseLabel(r.doseMcg, peptide, resolve: { data.peptide($0) })).monospacedDigit()
-                                    DoseMarksText(peptideId: r.peptideId, doseMcg: r.doseMcg, route: r.route, nowMs: nowMs)
+                                    DoseMarksText(peptideId: r.peptideId, doseMcg: r.doseMcg, route: r.route, nowMs: nowMs, protocolId: r.protocolId)
                                 }
                                 .font(.caption).foregroundStyle(.secondary)
                                 .padding(.leading, tone == nil ? 0 : 13)

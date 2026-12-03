@@ -7,6 +7,8 @@ struct StockView: View {
     @Environment(AppStore.self) private var store
     @State private var sheet: StockSheet?
     @State private var deleting: Vial?
+    /// The compound whose whole stock is about to be deleted.
+    @State private var deletingAll: String?
     @State private var finishing: Vial?
     @State private var now = nowMillis()
     @State private var search = ""
@@ -129,7 +131,7 @@ struct StockView: View {
                                 let at = nowMillis()
                                 store.mutate { d in for v in g.vials { d.updateVial(v.id) { $0.state = .sealed; $0.acquiredAt = at } } }
                             },
-                        ], onEdit: { sheet = .edit(g.vials[0]) }, onDelete: { deleting = g.vials[0] }, onHistory: { sheet = .history(g.vials[0]) })
+                        ], onEdit: { sheet = .edit(g.vials[0]) }, onDelete: { deleting = g.vials[0] }, onDeleteAll: { deletingAll = g.vials[0].peptideId }, onHistory: { sheet = .history(g.vials[0]) })
                     }
                 }
             }
@@ -144,7 +146,7 @@ struct StockView: View {
                             actions.append(.init(t("stock_set_tablet_size"), nil) { sheet = .tabletSize([v]) })
                         }
                         actions.append(.init(t("stock_mark_empty"), nil) { finishing = v })
-                        return VialRow(vial: v, group: nil, ctx: ctx, actions: actions, onEdit: { sheet = .edit(v) }, onDelete: { deleting = v }, onHistory: { sheet = .history(v) })
+                        return VialRow(vial: v, group: nil, ctx: ctx, actions: actions, onEdit: { sheet = .edit(v) }, onDelete: { deleting = v }, onDeleteAll: { deletingAll = v.peptideId }, onHistory: { sheet = .history(v) })
                     }
                 } header: { Text(t("stock_open")).id("open") }
             }
@@ -166,7 +168,7 @@ struct StockView: View {
                         if isPack(v) || data.peptide(v.peptideId)?.preparation == .tablet {
                             actions.append(.init(t("stock_set_tablet_size"), nil) { sheet = .tabletSize(g?.vials ?? [v]) })
                         }
-                        return VialRow(vial: v, group: g, ctx: ctx, actions: actions, onEdit: { sheet = .edit(v) }, onEditAll: g.map { g in { sheet = .editAll(g.vials) } }, onDelete: { deleting = v }, onHistory: { sheet = .history(v) })
+                        return VialRow(vial: v, group: g, ctx: ctx, actions: actions, onEdit: { sheet = .edit(v) }, onEditAll: g.map { g in { sheet = .editAll(g.vials) } }, onDelete: { deleting = v }, onDeleteAll: { deletingAll = v.peptideId }, onHistory: { sheet = .history(v) })
                     }
                 } header: { Text(t("stock_sealed")).id("sealed") }
             }
@@ -290,6 +292,27 @@ struct StockView: View {
                 deleting = nil
             }
         } message: { Text(t("stock_delete_tip")) }
+        // Every vial of one compound: said in numbers, so it cannot be a slip.
+        .confirmationDialog(deleteAllTitle, isPresented: Binding(get: { deletingAll != nil }, set: { if !$0 { deletingAll = nil } }), titleVisibility: .visible) {
+            Button(t("ios_stock_delete_all_confirm", ["n": .number(Double(deleteAllVials.count))]), role: .destructive) {
+                if let id = deletingAll { store.mutate { $0.removeAllVials(of: id) } }
+                deletingAll = nil
+            }
+            Button(t("cancel"), role: .cancel) { deletingAll = nil }
+        } message: {
+            let live = deleteAllVials.filter { $0.state != .finished && $0.state != .discarded }.count
+            Text(t("ios_stock_delete_all_msg", ["n": .number(Double(deleteAllVials.count)), "live": .number(Double(live))]))
+        }
+    }
+
+    private var deleteAllVials: [Vial] {
+        guard let id = deletingAll else { return [] }
+        return store.data.mine.vials.filter { $0.peptideId == id }
+    }
+
+    private var deleteAllTitle: String {
+        guard let id = deletingAll else { return "" }
+        return t("ios_stock_delete_all_title", ["n": .number(Double(deleteAllVials.count)), "name": .string(store.data.peptide(id)?.name ?? id)])
     }
 
     /// Water, on its own shelf: none of the vial arithmetic applies to it.
@@ -391,6 +414,7 @@ private struct VialRow: View {
     var onEdit: () -> Void
     var onEditAll: (() -> Void)? = nil
     var onDelete: () -> Void
+    var onDeleteAll: (() -> Void)? = nil
     var onHistory: (() -> Void)? = nil
 
     var body: some View {
@@ -492,6 +516,11 @@ private struct VialRow: View {
                         Divider()
                         Button(role: .destructive, action: onDelete) {
                             Label(t(many ? "stock_delete_one" : "stock_delete"), systemImage: "trash")
+                        }
+                        if let onDeleteAll, data.mine.vials.filter({ $0.peptideId == v.peptideId }).count > 1 {
+                            Button(role: .destructive, action: onDeleteAll) {
+                                Label(t("ios_stock_delete_all", ["name": .string(data.peptide(v.peptideId)?.name ?? v.peptideId)]), systemImage: "trash.slash")
+                            }
                         }
                     } label: {
                         Label(t("more"), systemImage: "ellipsis")

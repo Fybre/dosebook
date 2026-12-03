@@ -48,3 +48,40 @@ import Foundation
         #expect(!canJoinGroup(makeProtocol(startedAt: 0, route: .subcutaneous, schedule: Schedule(kind: .daily))))
     }
 }
+
+@Suite("Protocol stock choice")
+struct ProtocolStockChoiceTests {
+    @Test func loggingDrawsFromTheChosenItemNotTheAutomaticOne() {
+        var d = AppData()
+        d.activeProfileId = "me"
+        let soon = vial("soon", peptideId: "x", strengthMg: 10, state: .sealed, expiresAt: local(2030, 1, 1))
+        let later = vial("later", peptideId: "x", strengthMg: 10, state: .sealed, expiresAt: local(2031, 1, 1))
+        d.vials = [soon, later]
+        var p = makeProtocol(startedAt: local(2026, 1, 1), schedule: Schedule(kind: .daily))
+        p.stockVialId = "later"
+        d.protocols = [p]
+        _ = d.addLog(DoseLog(id: "", profileId: "", protocolId: "p1", peptideId: "x", at: local(2026, 6, 1), doseMcg: 100, route: .subcutaneous))
+        #expect(d.logs.first?.vialId == "later")
+    }
+
+    @Test func aFinishedChoiceFallsBackToAutomatic() {
+        var d = AppData()
+        d.activeProfileId = "me"
+        d.vials = [vial("gone", peptideId: "x", state: .finished), vial("ok", peptideId: "x", state: .sealed)]
+        var p = makeProtocol(startedAt: local(2026, 1, 1), schedule: Schedule(kind: .daily))
+        p.stockVialId = "gone"
+        d.protocols = [p]
+        #expect(d.chosenVial(for: p, local(2026, 6, 1)) == nil)
+    }
+}
+
+@Suite("Delete all stock of a compound")
+struct DeleteAllStockTests {
+    @Test func removesOnlyThatCompoundAndEmptiedOrders() {
+        var d = AppData()
+        d.activeProfileId = "me"
+        d.vials = [vial("a", peptideId: "x"), vial("b", peptideId: "x", state: .finished), vial("c", peptideId: "y")]
+        #expect(d.removeAllVials(of: "x") == 2)
+        #expect(d.vials.map(\.id) == ["c"])
+    }
+}

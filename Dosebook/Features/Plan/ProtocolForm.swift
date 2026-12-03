@@ -32,12 +32,15 @@ struct ProtocolForm: View {
     @State private var doseUnit: DoseUnit = .mcg
     @State private var titrationId = ""
     @State private var route: Route = .subcutaneous
+    /// The stock item to draw from; empty lets the app choose.
+    @State private var stockVialId = ""
     @State private var loaded = false
     @State private var addingCompound = false
     @State private var askVial = false
     /// Set when the edit moved a dose onto today at a time that has already passed.
     @State private var movedToday: Millis?
     @State private var addingVial: VialFor?
+    @State private var stockBefore: Set<String> = []
 
     private var peptides: [Peptide] { store.data.allPeptides }
     private var peptide: Peptide? { store.data.peptide(peptideId) }
@@ -51,6 +54,17 @@ struct ProtocolForm: View {
     private var lockedDose: Double? { planMode == .phases ? phases.first?.doseMcg : titrationSteps?.first?.doseMcg }
     private var isTablet: Bool { peptide?.preparation == .tablet }
     private var routes: [Route] { routeChoices(peptide?.routes ?? [], store.data.mine.vials, peptideId, peptide?.preparation) }
+
+    private var stockChoices: [Vial] {
+        drawableVials(store.data.mine.vials, peptideId, nowMillis(), containerForDose(peptide?.preparation, route))
+    }
+
+    private func stockLabel(_ v: Vial) -> String {
+        let st = vialStatus(v)
+        let left = isPack(v) ? t("count_tablets", ["n": .number(tabletsRemaining(v))])
+            : v.state == .reconstituted && v.diluentMl != nil ? t("log_ml_left", ["ml": .string(trim(st.remainingMl, 2))]) : t("stock_sealed")
+        return "\(jsNumberString(v.strengthMg)) mg · \(left)\(st.expired ? " · " + t("stock_past_date") : "")"
+    }
 
     private var schedule: Schedule {
         let clean = Array(Set(times.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })).sorted()
@@ -107,6 +121,23 @@ struct ProtocolForm: View {
                     Picker(t("plan_route"), selection: $route) { ForEach(routes, id: \.self) { Text($0.label).tag($0) } }
                     Text(route == .intranasal ? t("plan_route_hint_nasal") : t("plan_route_hint")).font(.caption).foregroundStyle(.secondary)
                 }
+            }
+
+            if !peptideId.isEmpty {
+                Section {
+                    Picker(t("ios_stock_section"), selection: Binding(get: { stockChoices.contains { $0.id == stockVialId } ? stockVialId : "" }, set: { stockVialId = $0 })) {
+                        Text(t("ios_stock_auto")).tag("")
+                        ForEach(stockChoices) { Text(stockLabel($0)).tag($0.id) }
+                    }
+                    if let v = stockChoices.first(where: { $0.id == stockVialId }),
+                       let text = drawAmountText(from: v, doseMcg: lockedDose ?? doseMcg, scale: (syringeById(store.data.settings.defaultSyringeId) ?? SYRINGES[2]).scale) {
+                        LabeledContent(t("ios_stock_dose_is"), value: text).monospacedDigit()
+                    } else if stockVialId.isEmpty == false {
+                        Text(t("ios_stock_not_ready")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    if stockChoices.isEmpty { Text(t(isTablet ? "ios_nopack_title" : "ios_novial_title", ["name": .string(peptide?.name ?? peptideId)])).font(.caption).foregroundStyle(Tone.tangerine.color) }
+                    Button { stockBefore = Set(store.data.mine.vials.map(\.id)); askVial = true } label: { Label(t("ios_stock_add"), systemImage: "plus") }
+                } header: { Text(t("ios_stock_section")) } footer: { Text(t("ios_stock_hint")) }
             }
 
             Section {
@@ -219,7 +250,7 @@ struct ProtocolForm: View {
         .confirmationDialog(t(isTablet ? "ios_nopack_title" : "ios_novial_title", ["name": .string(peptide?.name ?? peptideId)]), isPresented: $askVial, titleVisibility: .visible) {
             Button(t(isTablet ? "ios_nopack_add" : "ios_novial_sealed")) { addingVial = VialFor(peptideId: peptideId) }
             if routeHasSite(route) && !isTablet { Button(t("ios_novial_mixed")) { addingVial = VialFor(peptideId: peptideId, mixed: true) } }
-            Button(t("ios_novial_later"), role: .cancel) { dismiss() }
+            Button(t("cancel"), role: .cancel) { }
         } message: { Text(t(isTablet ? "ios_nopack_message" : "ios_novial_message")) }
         // The edit put a dose earlier today that nothing is logged against: ask what it means.
         .confirmationDialog(t("ios_moved_title", ["time": .string(movedToday.map(formatTime) ?? "")]), isPresented: Binding(get: { movedToday != nil }, set: { if !$0 { movedToday = nil } }), titleVisibility: .visible) {
@@ -227,11 +258,17 @@ struct ProtocolForm: View {
             Button(t("ios_moved_next")) { save(changedAt: nowMillis()) }
             Button(t("cancel"), role: .cancel) { }
         } message: { Text(t("ios_moved_message")) }
-        .sheet(item: $addingVial, onDismiss: { dismiss() }) { v in
+        .sheet(item: $addingVial, onDismiss: pickNewStock) { v in
             NavigationStack { AddVialForm(startingPeptideId: v.peptideId, alreadyMixed: v.mixed) }
         }
         .onAppear(perform: load)
         .onChange(of: routes) { _, r in if !r.contains(route) { route = r.first ?? .subcutaneous } }
+    }
+
+    /// Back from adding stock: choose what was just added, if it can supply this protocol.
+    private func pickNewStock() {
+        let fresh = store.data.mine.vials.filter { !stockBefore.contains($0.id) }
+        if let v = fresh.first(where: { stockChoices.contains($0) }) { stockVialId = v.id }
     }
 
     private func toggleSite(_ s: InjectionSite) {
@@ -251,7 +288,7 @@ struct ProtocolForm: View {
         intervalDays = p.schedule.intervalDays ?? 7; daysOfWeek = p.schedule.daysOfWeek ?? [1]
         times = scheduleTimes(p.schedule); startedAt = Date(millis: p.startedAt)
         cycleOn = p.schedule.cycleWeeksOn ?? 0; cycleOff = p.schedule.cycleWeeksOff ?? 0
-        sites = p.sites ?? []; route = p.route
+        sites = p.sites ?? []; route = p.route; stockVialId = p.stockVialId ?? ""
         planMode = !(p.phases ?? []).isEmpty ? .phases : !(p.titration ?? []).isEmpty ? .titration : .fixed
         phases = p.phases ?? [ProtocolPhase(step: 1, doseMcg: p.doseMcg, weeks: 4)]
         doseUnit = phases.contains { $0.doseMcg >= 1000 } ? .mg : .mcg
@@ -263,6 +300,7 @@ struct ProtocolForm: View {
     /// A new compound brings its typical dose and frequency with it.
     private func pick(_ id: String) {
         peptideId = id
+        stockVialId = ""
         titrationId = ""
         guard let range = store.data.peptide(id)?.doseRanges.first else { return }
         doseMcg = jsRound((range.lowMcg + range.highMcg) / 2)
@@ -309,11 +347,11 @@ struct ProtocolForm: View {
         p.titrationAutoAdvance = titrationAutoAdvance
         p.phases = planMode == .phases ? renumbered(phases) : nil
         p.sites = sites.isEmpty ? nil : sites
+        p.stockVialId = stockChoices.contains { $0.id == stockVialId } ? stockVialId : nil
         if let initial {
             store.mutate { $0.updateProtocol(initial.id) { $0 = p } }
         } else {
             store.mutate { $0.addProtocol(p) }
-            if !hasAnyVial(store.data, peptideId) { askVial = true; return }
         }
         dismiss()
     }

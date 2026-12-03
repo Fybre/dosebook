@@ -86,10 +86,13 @@ struct TodayView: View {
                 if let k = lastSkip { skipNote(k) }
                 if let g = lastGroupLog { groupLogNote(g) }
                 let grouped = groupedIds(c.data)
+                // Interactions come before the group cards, wherever that panel was put.
+                if !c.data.liveProtocolGroups.isEmpty, panels.contains(.interactions) { panelView(.interactions, c) }
                 ForEach(c.data.liveProtocolGroups) { groupCard($0, c) }
                 ForEach(c.attention.filter { !grouped.contains($0.id) }) { attentionRow($0, logs: c.mine.logs) }
             }
-            ForEach(panels.filter { !$0.isToday }, id: \.self) { panelView($0, c) }
+            let early = !c.mine.protocols.isEmpty && !c.data.liveProtocolGroups.isEmpty
+            ForEach(panels.filter { !$0.isToday && !(early && $0 == .interactions) }, id: \.self) { panelView($0, c) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -527,7 +530,7 @@ struct TodayView: View {
                 Circle().fill(track.tone.color).frame(width: 7, height: 7)
                 Text(track.name).font(.subheadline.weight(.semibold)).foregroundStyle(track.tone.color)
                 Text(doseLabel(track.targetMcg, track.peptide)).font(.subheadline.monospacedDigit())
-                DoseMarksText(peptideId: track.protocol_.peptideId, doseMcg: track.targetMcg, route: track.protocol_.route, nowMs: now)
+                DoseMarksText(peptideId: track.protocol_.peptideId, doseMcg: track.targetMcg, route: track.protocol_.route, nowMs: now, protocolId: track.protocol_.id)
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let at = track.due.at {
@@ -609,7 +612,7 @@ struct TodayView: View {
                                 ? suggestSite(logs.filter { $0.peptideId == row.track.protocol_.peptideId }, nowMillis(), allowed: store.data.allowedSites(for: row.track.protocol_)) : nil
                             HStack(spacing: 8) {
                                 if let site { Text(t("now_at_site", ["site": .string(siteLabel(site))])) }
-                                DoseMarksText(peptideId: row.track.protocol_.peptideId, doseMcg: row.track.targetMcg, route: row.track.protocol_.route, nowMs: now)
+                                DoseMarksText(peptideId: row.track.protocol_.peptideId, doseMcg: row.track.targetMcg, route: row.track.protocol_.route, nowMs: now, protocolId: row.track.protocol_.id)
                             }
                             .font(.caption.weight(.medium))
                             HStack {
@@ -732,7 +735,7 @@ struct TodayView: View {
                     }
                     HStack(spacing: 6) {
                         Text(doseLabelPerDay(track.targetMcg, track.perDay, track.peptide))
-                        DoseMarksText(peptideId: track.protocol_.peptideId, doseMcg: track.targetMcg, route: track.protocol_.route, nowMs: now).foregroundStyle(.tertiary)
+                        DoseMarksText(peptideId: track.protocol_.peptideId, doseMcg: track.targetMcg, route: track.protocol_.route, nowMs: now, protocolId: track.protocol_.id).foregroundStyle(.tertiary)
                         Text("· \(track.protocol_.name)").lineLimit(1)
                     }
                     .font(.footnote).foregroundStyle(.secondary)

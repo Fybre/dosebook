@@ -370,7 +370,8 @@ struct LogDoseSheet: View {
         let nextRoute = proto?.route ?? defaultRoute(data.peptide(pid)?.preparation, onlySpray)
         doseMcg = dose
         route = nextRoute
-        vialId = pickVialForDose(mine.vials, pid, dose, atMs, containerFor(pid, nextRoute))?.id ?? ""
+        let chosen = proto.flatMap { data.chosenVial(for: $0, atMs) }.flatMap { $0.containerKind == containerFor(pid, nextRoute) ? $0 : nil }
+        vialId = chosen?.id ?? pickVialForDose(mine.vials, pid, dose, atMs, containerFor(pid, nextRoute))?.id ?? ""
         siteOverride = false
         site = suggestSite(mine.logs.filter { $0.peptideId == pid }, atMs, allowed: data.allowedSites(for: proto))
     }

@@ -15,18 +15,25 @@ struct CalculatorView: View {
     @State private var showBarrelInfo = false
     @State private var startingProtocol = false
     @State private var vialSheet: VialSheet?
+    /// A ready-made oil or solution: strength per mL and bottle size, no water to add.
+    @State private var readyMade = false
+    @State private var concMgMl: Double = 100
+    @State private var bottleMl: Double = 10
 
     /// What the "use this mix" buttons open.
     private enum VialSheet: Identifiable {
-        case mixExisting(Vial), addMixed
-        var id: String { switch self { case .mixExisting(let v): "mix-" + v.id; case .addMixed: "add" } }
+        case mixExisting(Vial), addMixed, addOil
+        var id: String { switch self { case .mixExisting(let v): "mix-" + v.id; case .addMixed: "add"; case .addOil: "oil" } }
     }
 
     var body: some View {
         let syringe = syringeById(syringeId) ?? SYRINGES[2]
-        let vialMcg = mgToMcg(vialMg)
-        let draw = calculateDraw(vialMcg: vialMcg, diluentMl: diluentMl, doseMcg: doseMcg, syringe: syringe)
-        let suggestions = Array(suggestDiluents(vialMcg, doseMcg, syringe).prefix(4))
+        // An oil is the label's mg/mL in a bottle of that many mL; a powder is its mg in the water added.
+        let totalMg = readyMade ? concMgMl * bottleMl : vialMg
+        let totalMl = readyMade ? bottleMl : diluentMl
+        let vialMcg = mgToMcg(totalMg)
+        let draw = calculateDraw(vialMcg: vialMcg, diluentMl: totalMl, doseMcg: doseMcg, syringe: syringe)
+        let suggestions = readyMade ? [] : Array(suggestDiluents(vialMcg, doseMcg, syringe).prefix(4))
         let valid = draw.volumeMl.isFinite && draw.volumeMl > 0
         let other: SyringeScale = syringe.scale == .u100 ? .u40 : .u100
         let scaleName = { (s: SyringeScale) in s == .u100 ? "U-100" : "U-40" }
@@ -81,11 +88,17 @@ struct CalculatorView: View {
                     ForEach(store.data.allPeptides) { Text($0.name).tag($0.id) }
                 }
                 Button { addingCompound = true } label: { Label(t("add_compound_inline"), systemImage: "plus") }
-                AmountRow(label: t("calc_vial_strength"), value: $vialMg, base: .mg, range: 0...100_000, iuPerMg: store.data.peptide(peptideId)?.iuPerMg).id(peptideId)
-                NumberRow(label: t("calc_water_to_add"), value: $diluentMl, suffix: "mL", range: 0...1000)
+                Toggle(t("ios_calc_oil_toggle"), isOn: $readyMade.animation())
+                if readyMade {
+                    NumberRow(label: t("stock_strength_per_ml"), value: $concMgMl, suffix: "mg/mL", range: 0...5000)
+                    NumberRow(label: t("stock_volume_ml"), value: $bottleMl, suffix: "mL", range: 0...1000)
+                } else {
+                    AmountRow(label: t("calc_vial_strength"), value: $vialMg, base: .mg, range: 0...100_000, iuPerMg: store.data.peptide(peptideId)?.iuPerMg).id(peptideId)
+                    NumberRow(label: t("calc_water_to_add"), value: $diluentMl, suffix: "mL", range: 0...1000)
+                }
                 AmountRow(label: t("calc_dose_you_want"), value: $doseMcg, range: 0...100_000_000, iuPerMg: store.data.peptide(peptideId)?.iuPerMg).id(peptideId)
-                FooterRow { Text("\(t("calc_peptide_hint")) \(t("calc_water_hint"))") }
-            } header: { Text(t("calc_vial_and_dose")) } footer: { FooterWrap { Text("\(t("calc_peptide_hint")) \(t("calc_water_hint"))") }}
+                FooterRow { Text(readyMade ? t("ios_calc_oil_hint") : "\(t("calc_peptide_hint")) \(t("calc_water_hint"))") }
+            } header: { Text(t("calc_vial_and_dose")) } footer: { FooterWrap { Text(readyMade ? t("ios_calc_oil_hint") : "\(t("calc_peptide_hint")) \(t("calc_water_hint"))") }}
 
             Section {
                 if valid {
@@ -148,16 +161,20 @@ struct CalculatorView: View {
                 } header: { Text(t("calc_cleaner_volumes")) } footer: { FooterWrap { Text(t("calc_cleaner_desc")) }}
             }
 
-            if valid { useSection(vialMg: vialMg) }
+            if valid { useSection(vialMg: totalMg, waterMl: totalMl) }
 
             Section(t("calc_how_worked_out")) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("concentration = \(jsNumberString(vialMg)) mg ÷ \(trim(diluentMl, 2)) mL = **\(trim(draw.concentrationMgPerMl, 4)) mg/mL**")
+                    if readyMade {
+                        Text("concentration = **\(trim(draw.concentrationMgPerMl, 4)) mg/mL** (\(t("ios_calc_oil_as_labelled")))")
+                    } else {
+                        Text("concentration = \(jsNumberString(vialMg)) mg ÷ \(trim(diluentMl, 2)) mL = **\(trim(draw.concentrationMgPerMl, 4)) mg/mL**")
+                    }
                     Text("volume = \(formatDoseWithIu(store.data.peptide(peptideId), doseMcg)) ÷ \(trim(draw.concentrationMgPerMl, 4)) mg/mL = **\(trim(draw.volumeMl, 4)) mL**")
                     Text("\(t("calc_marks_formula", ["volume": .string(trim(draw.volumeMl, 4)), "per": .string(trim(graduationMl(syringe), 4))])) **\(trim(draw.volumeMl / graduationMl(syringe), 2))**")
                 }
                 .font(.caption.monospaced()).foregroundStyle(.secondary)
-                Text(t("calc_displacement_note")).font(.footnote).foregroundStyle(.secondary)
+                if !readyMade { Text(t("calc_displacement_note")).font(.footnote).foregroundStyle(.secondary) }
             }
 
             Section {
@@ -185,13 +202,14 @@ struct CalculatorView: View {
                 switch sheet {
                 case .mixExisting(let v): AddVialForm(alreadyMixed: true, startingWaterMl: diluentMl, editingVial: v)
                 case .addMixed: AddVialForm(startingPeptideId: peptideId, alreadyMixed: true, startingStrengthMg: vialMg, startingWaterMl: diluentMl)
+                case .addOil: AddVialForm(startingPeptideId: peptideId, startingWaterMl: bottleMl, startingConcMgMl: concMgMl)
                 }
             }
         }
     }
 
     /// Take the mix somewhere: a protocol at this dose, or a vial recorded as mixed this way.
-    @ViewBuilder private func useSection(vialMg: Double) -> some View {
+    @ViewBuilder private func useSection(vialMg: Double, waterMl: Double) -> some View {
         let data = store.data
         let name = data.peptide(peptideId)?.name
         // A sealed vial of this strength, the oldest first, is the one being made up.
@@ -205,13 +223,19 @@ struct CalculatorView: View {
                 Button { startingProtocol = true } label: {
                     Label(t("ios_calc_start_protocol", ["dose": .string(formatDoseWithIu(store.data.peptide(peptideId), doseMcg))]), systemImage: "checklist")
                 }
-                if let vial = sealed.first {
+                if readyMade {
+                    Button { vialSheet = .addOil } label: {
+                        Label(t("ios_calc_add_oil", ["mg": .string(trim(concMgMl, 3))]), systemImage: "plus")
+                    }
+                } else if let vial = sealed.first {
                     Button { vialSheet = .mixExisting(vial) } label: {
-                        Label(t("ios_calc_mark_mixed", ["mg": .string(jsNumberString(vialMg)), "ml": .string(trim(diluentMl, 2))]), systemImage: "drop.fill")
+                        Label(t("ios_calc_mark_mixed", ["mg": .string(jsNumberString(vialMg)), "ml": .string(trim(waterMl, 2))]), systemImage: "drop.fill")
                     }
                 }
-                Button { vialSheet = .addMixed } label: {
-                    Label(t("ios_calc_add_mixed", ["mg": .string(jsNumberString(vialMg))]), systemImage: "plus")
+                if !readyMade {
+                    Button { vialSheet = .addMixed } label: {
+                        Label(t("ios_calc_add_mixed", ["mg": .string(jsNumberString(vialMg))]), systemImage: "plus")
+                    }
                 }
                 FooterRow { Text(t("ios_calc_use_hint", ["name": .string(name ?? "")])) }
             }
@@ -244,6 +268,9 @@ struct CalculatorView: View {
     private func apply(_ id: String) {
         peptideId = id
         guard let p = store.data.peptide(id) else { return }
+        // A compound set up as an oil or solution starts the calculator that way.
+        readyMade = p.preparation == .solution && (p.components?.isEmpty ?? true)
+        if readyMade, let c = p.concentrationsMgPerMl?.first, c > 0 { concMgMl = c }
         if let first = p.vialSizesMg.first { vialMg = first }
         if let range = p.doseRanges.first {
             let mid = (range.lowMcg + range.highMcg) / 2

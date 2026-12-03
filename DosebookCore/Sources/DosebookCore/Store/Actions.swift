@@ -114,7 +114,9 @@ public extension AppData {
 
         let myVials = vials.filter { $0.profileId == activeProfileId }
         let container = containerForDose(peptide(l.peptideId)?.preparation, l.route)
-        guard let vialId = l.vialId ?? pickVialForDose(myVials, l.peptideId, l.doseMcg, l.at, container)?.id else {
+        let chosen = l.protocolId.flatMap { pid in protocols.first { $0.id == pid } }.flatMap { chosenVial(for: $0, l.at) }
+        guard let vialId = l.vialId ?? (chosen?.containerKind == container ? chosen?.id : nil)
+                ?? pickVialForDose(myVials, l.peptideId, l.doseMcg, l.at, container)?.id else {
             logs.append(entry); return id
         }
         entry.vialId = vialId
@@ -322,6 +324,17 @@ public extension AppData {
         let gone = vials.first { $0.id == id }
         vials.removeAll { $0.id == id }
         if let oid = gone?.orderId, !vials.contains(where: { $0.orderId == oid }) { orders.removeAll { $0.id == oid } }
+    }
+
+    /// Every vial, pack and bottle of one compound on this profile, finished ones too. Orders left
+    /// with nothing in them go as well. Logged doses stay; they just no longer point at stock.
+    @discardableResult
+    mutating func removeAllVials(of peptideId: String) -> Int {
+        let gone = vials.filter { $0.profileId == activeProfileId && $0.peptideId == peptideId }
+        let ids = Set(gone.map(\.id))
+        vials.removeAll { ids.contains($0.id) }
+        for oid in Set(gone.compactMap(\.orderId)) where !vials.contains(where: { $0.orderId == oid }) { orders.removeAll { $0.id == oid } }
+        return gone.count
     }
 
     /// Empties a made-up vial into a spray bottle, in one write. Returns the bottle's id.

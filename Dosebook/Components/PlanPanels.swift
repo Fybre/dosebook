@@ -35,13 +35,15 @@ struct DoseMarksText: View {
     var doseMcg: Double
     var route: Route?
     var nowMs: Millis = nowMillis()
+    /// The protocol's own choice of stock, when it has one.
+    var protocolId: String? = nil
 
     var body: some View {
         if let text { Text(text).monospacedDigit() }
     }
 
     private var text: String? {
-        drawAmountText(store.data, peptideId: peptideId, doseMcg: doseMcg, route: route, nowMs: nowMs)
+        drawAmountText(store.data, peptideId: peptideId, doseMcg: doseMcg, route: route, nowMs: nowMs, protocolId: protocolId)
     }
 }
 

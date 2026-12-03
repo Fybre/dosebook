@@ -77,3 +77,22 @@ extension AppData {
         settings.protocolGroups = groups
     }
 }
+
+extension DoseProtocol {
+    /// The stock item this protocol is set to draw from, if one was chosen. In `extra`, so
+    /// backups and sync carry it and older builds ignore it.
+    public var stockVialId: String? {
+        get { extra["iosVialId"]?.stringValue }
+        set { if let newValue, !newValue.isEmpty { extra["iosVialId"] = .string(newValue) } else { extra.removeValue(forKey: "iosVialId") } }
+    }
+}
+
+extension AppData {
+    /// The stock item a protocol was told to use, when it can still supply a dose:
+    /// same compound, not finished or discarded. Otherwise nil, and the usual pick applies.
+    public func chosenVial(for p: DoseProtocol, _ nowMs: Millis) -> Vial? {
+        guard let id = p.stockVialId, let v = mine.vials.first(where: { $0.id == id }), v.peptideId == p.peptideId,
+              drawableVials([v], p.peptideId, nowMs, v.containerKind).count == 1 else { return nil }
+        return v
+    }
+}
