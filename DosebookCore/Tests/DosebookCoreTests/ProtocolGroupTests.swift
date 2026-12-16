@@ -85,3 +85,34 @@ struct DeleteAllStockTests {
         #expect(d.vials.map(\.id) == ["c"])
     }
 }
+
+@Suite("Weekly dose")
+struct WeeklyDoseTests {
+    @Test func theDaysCountNotTheTimesOrTheCycle() {
+        #expect(doseDaysPerWeek(Schedule(kind: .daily, timesOfDay: ["08:00", "20:00"], cycleWeeksOn: 4, cycleWeeksOff: 1)) == 7)
+        #expect(doseDaysPerWeek(Schedule(kind: .daysOfWeek, daysOfWeek: [1, 3, 5])) == 3)
+        #expect(doseDaysPerWeek(Schedule(kind: .intervalDays, intervalDays: 3.5)) == 2)
+        #expect(doseDaysPerWeek(Schedule(kind: .asNeeded)) == 0)
+    }
+
+    @Test func changingTheDaysKeepsTheWeekAndMovesTheDay() {
+        let three = Schedule(kind: .daysOfWeek, daysOfWeek: [1, 3, 5])
+        let five = Schedule(kind: .daysOfWeek, daysOfWeek: [1, 2, 3, 4, 5])
+        let day3 = dailyDoseMcg(forWeekly: 1500, three), day5 = dailyDoseMcg(forWeekly: 1500, five)
+        #expect(day3 == 500 && day5 == 300)
+        var p = makeProtocol(startedAt: local(2026, 1, 1), schedule: five)
+        p.doseMcg = day5
+        #expect(weeklyDoseMcg(p, local(2026, 6, 1)) == 1500)
+    }
+
+    @Test func theWeeklyTargetRoundTripsInExtra() throws {
+        var p = makeProtocol(startedAt: 0, schedule: Schedule(kind: .daily))
+        p.weeklyTargetMcg = 700
+        var d = AppData()
+        d.protocols = [p]
+        let again = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(d))
+        #expect(again.protocols.first?.weeklyTargetMcg == 700)
+        p.weeklyTargetMcg = nil
+        #expect(p.extra["iosWeeklyMcg"] == nil)
+    }
+}

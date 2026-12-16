@@ -513,7 +513,14 @@
     "ios_calc_oil_toggle": "Ready-made oil or solution",
     "ios_calc_oil_hint": "Enter the strength per mL from the label and the size of the bottle. Nothing is mixed, so there is no water to add.",
     "ios_calc_oil_as_labelled": "as labelled",
-    "ios_calc_add_oil": "Add {mg} mg/mL to Stock"
+    "ios_calc_add_oil": "Add {mg} mg/mL to Stock",
+    "ios_weekly_enter_as": "Enter dose as",
+    "ios_weekly_each_day": "Each dose day",
+    "ios_weekly_per_week": "Per week",
+    "ios_weekly_dose": "Weekly dose",
+    "ios_weekly_each_day_is": "Each dose day ({n} a week)",
+    "ios_weekly_hint": "The week stays the same when you change the days: the dose for each day is worked out again.",
+    "ios_weekly_total": "{dose} a week"
   },
   "de": {
     "mac_updates_title": "App-Updates",
@@ -1029,7 +1036,14 @@
     "ios_calc_oil_toggle": "Fertiges Öl oder fertige Lösung",
     "ios_calc_oil_hint": "Gib die Stärke pro mL vom Etikett und die Flaschengröße ein. Es wird nichts angesetzt, also gibt es kein Wasser zuzugeben.",
     "ios_calc_oil_as_labelled": "laut Etikett",
-    "ios_calc_add_oil": "{mg} mg/mL zum Bestand hinzufügen"
+    "ios_calc_add_oil": "{mg} mg/mL zum Bestand hinzufügen",
+    "ios_weekly_enter_as": "Dosis angeben als",
+    "ios_weekly_each_day": "Pro Dosistag",
+    "ios_weekly_per_week": "Pro Woche",
+    "ios_weekly_dose": "Wochendosis",
+    "ios_weekly_each_day_is": "Pro Dosistag ({n} pro Woche)",
+    "ios_weekly_hint": "Die Woche bleibt gleich, wenn du die Tage änderst: Die Dosis pro Tag wird neu berechnet.",
+    "ios_weekly_total": "{dose} pro Woche"
   },
   "sl": {
     "mac_updates_title": "Posodobitve aplikacije",
@@ -1553,7 +1567,14 @@
     "ios_calc_oil_toggle": "Že pripravljeno olje ali raztopina",
     "ios_calc_oil_hint": "Vnesite jakost na mL z etikete in velikost steklenice. Nič se ne meša, zato vode ni treba dodajati.",
     "ios_calc_oil_as_labelled": "kot na etiketi",
-    "ios_calc_add_oil": "Dodaj {mg} mg/mL v zalogo"
+    "ios_calc_add_oil": "Dodaj {mg} mg/mL v zalogo",
+    "ios_weekly_enter_as": "Vnesi odmerek kot",
+    "ios_weekly_each_day": "Na dan odmerka",
+    "ios_weekly_per_week": "Na teden",
+    "ios_weekly_dose": "Tedenski odmerek",
+    "ios_weekly_each_day_is": "Na dan odmerka ({n} na teden)",
+    "ios_weekly_hint": "Teden ostane enak, ko spremeniš dneve: odmerek za vsak dan se izračuna znova.",
+    "ios_weekly_total": "{dose} na teden"
   },
   "pl": {
     "mac_updates_title": "Aktualizacje aplikacji",
@@ -2077,6 +2098,13 @@
     "ios_calc_oil_toggle": "Gotowy olej lub roztwór",
     "ios_calc_oil_hint": "Podaj moc na mL z etykiety i rozmiar butelki. Nic się nie miesza, więc nie dodaje się wody.",
     "ios_calc_oil_as_labelled": "jak na etykiecie",
-    "ios_calc_add_oil": "Dodaj {mg} mg/mL do zapasu"
+    "ios_calc_add_oil": "Dodaj {mg} mg/mL do zapasu",
+    "ios_weekly_enter_as": "Podaj dawkę jako",
+    "ios_weekly_each_day": "Na dzień dawki",
+    "ios_weekly_per_week": "Na tydzień",
+    "ios_weekly_dose": "Dawka tygodniowa",
+    "ios_weekly_each_day_is": "Na dzień dawki ({n} w tygodniu)",
+    "ios_weekly_hint": "Tydzień pozostaje taki sam po zmianie dni: dawka na każdy dzień jest przeliczana od nowa.",
+    "ios_weekly_total": "{dose} tygodniowo"
   }
 }

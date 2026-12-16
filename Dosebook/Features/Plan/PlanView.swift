@@ -202,6 +202,9 @@ struct ProtocolCard: View {
         Text(doseLabelPerDay(scheduledDoseMcg(p, nowMs), dosesPerDoseDay(s), store.data.peptide(p.peptideId))).monospacedDigit().foregroundStyle(Tone.tangerine.color)
         Text(describeSchedule(s)).foregroundStyle(.secondary)
         Text("\(trim(protocolDosesPerWeek(p, nowMs), 2)) \(t("plan_per_week"))").foregroundStyle(.tertiary)
+        if doseDaysPerWeek(s) > 1 {
+            Text(t("ios_weekly_total", ["dose": .string(doseLabel(weeklyDoseMcg(p, nowMs), store.data.peptide(p.peptideId)))])).monospacedDigit().foregroundStyle(.secondary)
+        }
         if let next { Text("\(t("plan_next")) \(relativeTime(next, nowMs: nowMs))").foregroundStyle(.secondary) }
     }
 }

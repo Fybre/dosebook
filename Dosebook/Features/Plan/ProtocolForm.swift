@@ -41,6 +41,10 @@ struct ProtocolForm: View {
     @State private var movedToday: Millis?
     @State private var addingVial: VialFor?
     @State private var stockBefore: Set<String> = []
+    /// Entering the week's total instead of one day's dose. The day's dose follows from it
+    /// and from the days chosen, so changing the days keeps the week the same.
+    @State private var weeklyMode = false
+    @State private var weeklyMcg: Double = 0
 
     private var peptides: [Peptide] { store.data.allPeptides }
     private var peptide: Peptide? { store.data.peptide(peptideId) }
@@ -52,6 +56,19 @@ struct ProtocolForm: View {
     }
     private var titrationAutoAdvance: Bool { titration != nil ? true : (keepingExisting ? initial?.titrationAutoAdvance ?? false : false) }
     private var lockedDose: Double? { planMode == .phases ? phases.first?.doseMcg : titrationSteps?.first?.doseMcg }
+    private var doseDays: Double { doseDaysPerWeek(schedule) }
+    /// Weekly entry only makes sense for a plain fixed dose on a schedule with set days.
+    private var canEnterWeekly: Bool { planMode == .fixed && lockedDose == nil && doseDays > 0 }
+    private var weekly: Bool { weeklyMode && canEnterWeekly }
+    private var weeklyBinding: Binding<Double> {
+        Binding(get: { weeklyMcg }, set: { weeklyMcg = $0; doseMcg = jsFixed(dailyDoseMcg(forWeekly: $0, schedule), 6) })
+    }
+    private var weeklyEntryChoice: Binding<Bool> {
+        Binding(get: { weekly }, set: { on in
+            weeklyMode = on
+            if on { weeklyMcg = jsFixed(doseMcg * doseDays, 6) }
+        })
+    }
     private var isTablet: Bool { peptide?.preparation == .tablet }
     private var routes: [Route] { routeChoices(peptide?.routes ?? [], store.data.mine.vials, peptideId, peptide?.preparation) }
 
@@ -180,7 +197,21 @@ struct ProtocolForm: View {
                         LabeledContent(t("plan_starting_dose"), value: doseLabel(locked, store.data.peptide(peptideId)))
                         Text(t("plan_dose_set_by_plan", ["dose": .string(doseLabel(locked, store.data.peptide(peptideId)))])).font(.caption).foregroundStyle(.secondary)
                     } else {
-                        DoseRow(label: t("plan_dose"), value: $doseMcg, peptide: store.data.peptide(peptideId), range: 0...10_000_000)
+                        if canEnterWeekly {
+                            Picker(t("ios_weekly_enter_as"), selection: weeklyEntryChoice) {
+                                Text(t("ios_weekly_each_day")).tag(false)
+                                Text(t("ios_weekly_per_week")).tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                        if weekly {
+                            DoseRow(label: t("ios_weekly_dose"), value: weeklyBinding, peptide: store.data.peptide(peptideId), range: 0...70_000_000)
+                            LabeledContent(t("ios_weekly_each_day_is", ["n": .string(trim(doseDays, 2))]), value: doseLabel(doseMcg, store.data.peptide(peptideId)))
+                                .monospacedDigit()
+                            Text(t("ios_weekly_hint")).font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            DoseRow(label: t("plan_dose"), value: $doseMcg, peptide: store.data.peptide(peptideId), range: 0...10_000_000)
+                        }
                         if let r = peptide?.doseRanges.first {
                             Text(t("plan_dose_typical", ["low": .string(formatDose(r.lowMcg)), "high": .string(formatDose(r.highMcg))])).font(.caption).foregroundStyle(.secondary)
                         }
@@ -262,6 +293,10 @@ struct ProtocolForm: View {
             NavigationStack { AddVialForm(startingPeptideId: v.peptideId, alreadyMixed: v.mixed) }
         }
         .onAppear(perform: load)
+        // Changing the days keeps the week's total and works out the day's dose again.
+        .onChange(of: doseDays) { _, days in
+            if weekly, weeklyMcg > 0, days > 0 { doseMcg = jsFixed(weeklyMcg / days, 6) }
+        }
         .onChange(of: routes) { _, r in if !r.contains(route) { route = r.first ?? .subcutaneous } }
     }
 
@@ -289,6 +324,11 @@ struct ProtocolForm: View {
         times = scheduleTimes(p.schedule); startedAt = Date(millis: p.startedAt)
         cycleOn = p.schedule.cycleWeeksOn ?? 0; cycleOff = p.schedule.cycleWeeksOff ?? 0
         sites = p.sites ?? []; route = p.route; stockVialId = p.stockVialId ?? ""
+        // A saved weekly total still holds only while it matches the day's dose and days.
+        let days = doseDaysPerWeek(p.schedule)
+        if let target = p.weeklyTargetMcg, days > 0, abs(target - p.doseMcg * days) <= target * 1e-6 {
+            weeklyMode = true; weeklyMcg = target
+        }
         planMode = !(p.phases ?? []).isEmpty ? .phases : !(p.titration ?? []).isEmpty ? .titration : .fixed
         phases = p.phases ?? [ProtocolPhase(step: 1, doseMcg: p.doseMcg, weeks: 4)]
         doseUnit = phases.contains { $0.doseMcg >= 1000 } ? .mg : .mcg
@@ -339,6 +379,7 @@ struct ProtocolForm: View {
         p.name = trimmed.isEmpty ? t("plan_name_example", ["name": .string(peptide?.name ?? t("plan_new_short"))]) : trimmed
         p.startedAt = startedAt.millis
         p.doseMcg = lockedDose ?? doseMcg
+        p.weeklyTargetMcg = weekly ? weeklyMcg : nil
         p.route = route
         p.schedule = schedule
         // Stamped only when the timing moved, so a rename does not make the past unknowable.
