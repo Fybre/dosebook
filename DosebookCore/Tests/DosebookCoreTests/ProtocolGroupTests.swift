@@ -116,3 +116,46 @@ struct WeeklyDoseTests {
         #expect(p.extra["iosWeeklyMcg"] == nil)
     }
 }
+
+@Suite("Day checklist")
+struct DayDosesTests {
+    private func protocols() -> [DoseProtocol] {
+        [makeProtocol(startedAt: local(2026, 1, 1), schedule: Schedule(kind: .daily, timesOfDay: ["09:00", "21:00"]))]
+    }
+
+    @Test func aLoggedDoseKeepsItsSlotAndItsPlace() {
+        let now = local(2026, 6, 1, 10, 0)
+        let before = dayDoses(protocols(), [], now)
+        #expect(before.map(\.state) == [.due, .later])
+        let log = DoseLog(id: "l", profileId: "me", protocolId: "p1", peptideId: "x", at: now, doseMcg: 100, route: .subcutaneous)
+        let after = dayDoses(protocols(), [log], now)
+        #expect(after.map(\.id) == before.map(\.id))
+        #expect(after.map(\.state) == [.taken, .later])
+    }
+
+    @Test func aKnownSlotWinsOverTheNearestOne() {
+        let now = local(2026, 6, 1, 20, 30)
+        let log = DoseLog(id: "l", profileId: "me", protocolId: "p1", peptideId: "x", at: now, doseMcg: 100, route: .subcutaneous)
+        let rows = dayDoses(protocols(), [log], now, slots: ["l": local(2026, 6, 1, 9, 0)])
+        #expect(rows.first { $0.log != nil }?.at == local(2026, 6, 1, 9, 0))
+    }
+}
+
+@Suite("Day checklist, missed earlier")
+struct DayDosesMissedTests {
+    @Test func anEarlierMissedTimeStaysListed() {
+        let p = makeProtocol(startedAt: local(2026, 1, 1), schedule: Schedule(kind: .daily, timesOfDay: ["09:00", "21:00"]))
+        #expect(dayDoses([p], [], local(2026, 6, 1, 21, 10)).map(\.state) == [.overdue, .due])
+    }
+}
+
+@Suite("Day checklist, left over")
+struct DayDosesLeftOverTests {
+    @Test func yesterdaysDoseTakenThisMorningDoesNotTickTonights() {
+        let p = makeProtocol(startedAt: local(2026, 1, 1), schedule: Schedule(kind: .daily, timesOfDay: ["23:00"]))
+        let log = DoseLog(id: "l", profileId: "me", protocolId: "p1", peptideId: "x", at: local(2026, 6, 1, 8, 0), doseMcg: 100, route: .subcutaneous)
+        let rows = dayDoses([p], [log], local(2026, 6, 1, 9, 0))
+        #expect(rows.map(\.state) == [.taken, .later])
+        #expect(rows.last?.at == local(2026, 6, 1, 23, 0))
+    }
+}

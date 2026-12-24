@@ -520,7 +520,18 @@
     "ios_weekly_dose": "Weekly dose",
     "ios_weekly_each_day_is": "Each dose day ({n} a week)",
     "ios_weekly_hint": "The week stays the same when you change the days: the dose for each day is worked out again.",
-    "ios_weekly_total": "{dose} a week"
+    "ios_weekly_total": "{dose} a week",
+    "ios_day_title": "Today's doses",
+    "ios_day_count": "{n} of {total} done",
+    "ios_day_taken": "Taken {time}",
+    "ios_day_undo_title": "Undo this dose?",
+    "ios_day_low": "Low stock",
+    "ios_detail_recent": "Recent doses",
+    "ios_detail_edit": "Edit",
+    "ios_detail_next": "Next dose",
+    "ios_detail_sites": "Sites",
+    "ios_detail_stock": "Stock",
+    "ios_plan_search": "Search protocols"
   },
   "de": {
     "mac_updates_title": "App-Updates",
@@ -749,7 +760,7 @@
     "ios_theme_light_short": "Hell",
     "ios_theme_dark_short": "Dunkel",
     "ios_day_logged_at": "Erfasst um {time}",
-    "ios_day_skipped": "Ausgelassen",
+    "ios_day_skipped": "Übersprungen",
     "ios_day_missed": "Verpasst",
     "ios_day_due": "Später fällig",
     "ios_day_unplanned": "Außerdem erfasst",
@@ -1043,7 +1054,18 @@
     "ios_weekly_dose": "Wochendosis",
     "ios_weekly_each_day_is": "Pro Dosistag ({n} pro Woche)",
     "ios_weekly_hint": "Die Woche bleibt gleich, wenn du die Tage änderst: Die Dosis pro Tag wird neu berechnet.",
-    "ios_weekly_total": "{dose} pro Woche"
+    "ios_weekly_total": "{dose} pro Woche",
+    "ios_day_title": "Heutige Dosen",
+    "ios_day_count": "{n} von {total} erledigt",
+    "ios_day_taken": "Genommen {time}",
+    "ios_day_undo_title": "Diese Dosis zurücknehmen?",
+    "ios_day_low": "Wenig Vorrat",
+    "ios_detail_recent": "Letzte Dosen",
+    "ios_detail_edit": "Bearbeiten",
+    "ios_detail_next": "Nächste Dosis",
+    "ios_detail_sites": "Stellen",
+    "ios_detail_stock": "Vorrat",
+    "ios_plan_search": "Protokolle suchen"
   },
   "sl": {
     "mac_updates_title": "Posodobitve aplikacije",
@@ -1276,7 +1298,7 @@
     "ios_theme_light_short": "Svetlo",
     "ios_theme_dark_short": "Temno",
     "ios_day_logged_at": "Zabeleženo ob {time}",
-    "ios_day_skipped": "Izpuščeno",
+    "ios_day_skipped": "Preskočeno",
     "ios_day_missed": "Zamujeno",
     "ios_day_due": "Na vrsti kasneje",
     "ios_day_unplanned": "Zabeleženo tudi",
@@ -1574,7 +1596,18 @@
     "ios_weekly_dose": "Tedenski odmerek",
     "ios_weekly_each_day_is": "Na dan odmerka ({n} na teden)",
     "ios_weekly_hint": "Teden ostane enak, ko spremeniš dneve: odmerek za vsak dan se izračuna znova.",
-    "ios_weekly_total": "{dose} na teden"
+    "ios_weekly_total": "{dose} na teden",
+    "ios_day_title": "Današnji odmerki",
+    "ios_day_count": "{n} od {total} opravljenih",
+    "ios_day_taken": "Vzeto {time}",
+    "ios_day_undo_title": "Razveljavim ta odmerek?",
+    "ios_day_low": "Nizka zaloga",
+    "ios_detail_recent": "Nedavni odmerki",
+    "ios_detail_edit": "Uredi",
+    "ios_detail_next": "Naslednji odmerek",
+    "ios_detail_sites": "Mesta",
+    "ios_detail_stock": "Zaloga",
+    "ios_plan_search": "Išči protokole"
   },
   "pl": {
     "mac_updates_title": "Aktualizacje aplikacji",
@@ -2105,6 +2138,17 @@
     "ios_weekly_dose": "Dawka tygodniowa",
     "ios_weekly_each_day_is": "Na dzień dawki ({n} w tygodniu)",
     "ios_weekly_hint": "Tydzień pozostaje taki sam po zmianie dni: dawka na każdy dzień jest przeliczana od nowa.",
-    "ios_weekly_total": "{dose} tygodniowo"
+    "ios_weekly_total": "{dose} tygodniowo",
+    "ios_day_title": "Dzisiejsze dawki",
+    "ios_day_count": "{n} z {total} gotowe",
+    "ios_day_taken": "Przyjęto {time}",
+    "ios_day_undo_title": "Cofnąć tę dawkę?",
+    "ios_day_low": "Mały zapas",
+    "ios_detail_recent": "Ostatnie dawki",
+    "ios_detail_edit": "Edytuj",
+    "ios_detail_next": "Następna dawka",
+    "ios_detail_sites": "Miejsca",
+    "ios_detail_stock": "Zapas",
+    "ios_plan_search": "Szukaj protokołów"
   }
 }

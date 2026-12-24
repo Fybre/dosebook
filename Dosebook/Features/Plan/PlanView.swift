@@ -21,6 +21,18 @@ struct PlanView: View {
     /// The page's visible width, for `pageWidth`.
     @State private var width: CGFloat = 0
     @State private var pausing = false
+    @State private var viewing: ViewedProtocol?
+    @State private var search = ""
+    private var query: String { search.trimmingCharacters(in: .whitespaces) }
+
+    /// A protocol is found by its own name, its compound, what a blend holds, or its group.
+    private func matches(_ p: DoseProtocol, _ data: AppData) -> Bool {
+        let peptide = data.peptide(p.peptideId)
+        return [p.name, peptide?.name ?? p.peptideId, blendContents(peptide), data.group(of: p.id)?.name]
+            .compactMap { $0 }.contains { $0.localizedStandardContains(query) }
+    }
+
+    struct ViewedProtocol: Identifiable, Hashable { var id: String }
 
     var body: some View {
         let now = nowMillis()
@@ -37,19 +49,30 @@ struct PlanView: View {
                         Button(t("plan_create_one")) { editing = .new }.buttonStyle(.borderedProminent)
                     }
                 }
+                // While searching, only the matching protocols are on the page.
+                let warns = query.isEmpty && protocols.filter(\.active).count >= 2
                 StackWarningsView(nowMs: now).card()
-                    .opacity(protocols.filter(\.active).count >= 2 ? 1 : 0)
-                    .frame(height: protocols.filter(\.active).count >= 2 ? nil : 0)
+                    .opacity(warns ? 1 : 0)
+                    .frame(height: warns ? nil : 0)
                 // Cards first: on a phone the fortnight list would push them a long way down.
-                let shown = data.settings.hidePausedProtocols ? protocols.filter { $0.active && !isPaused($0, now) } : protocols
-                if shown.count < protocols.count {
+                let unhidden = data.settings.hidePausedProtocols ? protocols.filter { $0.active && !isPaused($0, now) } : protocols
+                // A search looks through paused ones too, hidden or not.
+                let shown = query.isEmpty ? unhidden : protocols.filter { matches($0, data) }
+                if query.isEmpty, shown.count < protocols.count {
                     Text(t("ios_plan_paused_hidden", ["n": .number(Double(protocols.count - shown.count))])).font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(sortedProtocols(shown, by: data.settings.protocolSort, now: now) { data.peptide($0.peptideId)?.name ?? $0.name }) { p in
                     ProtocolCard(protocol_: p, nowMs: now, onEdit: { editing = .existing(p) })
+                        .contentShape(Rectangle())
+                        .onTapGesture { viewing = ViewedProtocol(id: p.id) }
+                        .accessibilityAction(named: Text(t("now_details"))) { viewing = ViewedProtocol(id: p.id) }
                 }
-                if protocols.contains(where: \.active) { UpcomingView(nowMs: now) }
-                PctPanelView(nowMs: now)
+                if query.isEmpty {
+                    if protocols.contains(where: \.active) { UpcomingView(nowMs: now) }
+                    PctPanelView(nowMs: now)
+                } else if shown.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                }
             }
             .padding()
             .pageWidth(width)
@@ -60,8 +83,12 @@ struct PlanView: View {
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .background(Color(.systemGroupedBackground))
         .navigationTitle(t("plan_title"))
+        .searchable(text: $search, prompt: Text(t("ios_plan_search")))
         .profileChip()
         .peptideDestination()
+        .navigationDestination(item: $viewing) { v in
+            ProtocolDetailView(protocolId: v.id, onEdit: { editing = .existing($0) })
+        }
         .toolbar {
             // Occasional actions, apart from the + that makes a protocol.
             ToolbarItem(placement: .secondaryAction) {
