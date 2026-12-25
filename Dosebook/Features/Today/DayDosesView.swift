@@ -21,6 +21,12 @@ struct DayDosesView: View {
     private var rows: [DayDose] {
         dayDoses(tracks.map(\.protocol_), store.data.mine.logs, now)
             .filter { showLater || $0.state != .later }
+            // More than an hour ahead is not "due now" yet: shown as later, and logging it early asks first.
+            .map { row in
+                var row = row
+                if row.state == .due, row.at > now + HOUR_MS { row.state = .later }
+                return row
+            }
     }
 
     var body: some View {
@@ -107,7 +113,7 @@ struct DayDosesView: View {
         switch row.state {
         case .overdue: Text("\(t("due_overdue")) · \(row.at >= startOfLocalDay(now) ? formatTime(row.at) : relativeTime(row.at, nowMs: now))").foregroundColor(Tone.rose.color)
         case .due: Text("\(t("due_now")) · \(formatTime(row.at))").foregroundColor(Tone.tangerine.color)
-        case .later: Text(formatTime(row.at))
+        case .later: Text(t("ios_day_later_today", ["time": .string(formatTime(row.at))]))
         case .taken: Text(t("ios_day_taken", ["time": .string(formatTime(row.log?.at ?? row.at))]))
         case .skipped: Text(t("ios_day_skipped"))
         }
@@ -130,9 +136,10 @@ struct DayDosesView: View {
                             Image(systemName: expanded.contains(row.id) ? "chevron.up" : "chevron.down")
                                 .font(.caption2).foregroundStyle(.tertiary).accessibilityHidden(true)
                         }
+                        // On its own line, so the time is never cut off by the dose.
+                        status(row).font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: 5) {
-                            status(row)
-                            Text("· \(dose(row, track))").monospacedDigit()
+                            Text(dose(row, track)).monospacedDigit()
                             if !done {
                                 DoseMarksText(peptideId: track.protocol_.peptideId, doseMcg: track.targetMcg, route: track.protocol_.route, nowMs: now, protocolId: track.protocol_.id)
                             }

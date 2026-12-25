@@ -42,6 +42,7 @@ enum WidgetSync {
                 "log": t("ios_widget_log"), "doseWord": t("ios_widget_a_dose"), "allDone": t("ios_widget_all_done"),
                 "nothing": t("ios_widget_nothing"), "open": t("ios_widget_open"), "today": t("ios_widget_today"),
                 "paused": t("ios_widget_paused"), "dosesLeft": t("ios_widget_doses_left"),
+                "ring": t("ios_widget_ring"), "logAt": t("ios_widget_log_at"),
             ],
             generatedAt: now)
     }

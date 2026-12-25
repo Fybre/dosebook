@@ -161,34 +161,17 @@ struct ProtocolCard: View {
                 }
                 Spacer()
                 Menu {
-                    Button(action: onEdit) { Label(t("plan_edit_protocol"), systemImage: "pencil") }
-                    Button { store.mutate { $0.updateProtocol(p.id) { $0.active.toggle() } } } label: {
-                        Label(p.active ? t("plan_pause_protocol") : t("plan_resume_protocol"), systemImage: p.active ? "pause" : "play")
-                    }
-                    // Doses with no injection site can be logged together; a site has to be chosen each time.
-                    if canJoinGroup(p) {
-                        let current = store.data.group(of: p.id)
-                        Menu {
-                            ForEach(store.data.liveProtocolGroups.filter { $0.id != current?.id }) { g in
-                                Button(g.name) { store.mutate { $0.addToGroup(p.id, groupId: g.id) } }
-                            }
-                            Button { groupName = ""; renameId = nil; naming = true } label: { Label(t("ios_group_new"), systemImage: "plus") }
-                        } label: { Label(t("ios_group_add"), systemImage: "square.stack") }
-                        if let current {
-                            Button { store.mutate { $0.removeFromGroup(p.id) } } label: {
-                                Label(t("ios_group_remove", ["name": .string(current.name)]), systemImage: "minus.circle")
-                            }
-                            Button { groupName = current.name; renameId = current.id; naming = true } label: { Label(t("ios_group_rename"), systemImage: "pencil") }
-                        }
-                    }
-                    Button(role: .destructive) { confirmDelete = true } label: { Label(t("plan_delete_named", ["name": .string(p.name)]), systemImage: "trash") }
+                    menuItems
                 } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+                .accessibilityLabel(t("more"))
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { figures(p, showSchedule, next) }
-                VStack(alignment: .leading, spacing: 2) { figures(p, showSchedule, next) }
+            if let next { Text(t("ios_plan_next_dose", ["when": .string(relativeTime(next, nowMs: nowMs))])).font(.title3.weight(.semibold)) }
+            Text("\(doseLabelPerDay(scheduledDoseMcg(p, nowMs), dosesPerDoseDay(showSchedule), peptide)) · \(describeSchedule(showSchedule))")
+                .font(.subheadline).monospacedDigit()
+            if doseDaysPerWeek(showSchedule) > 1 {
+                Text(t("ios_weekly_total", ["dose": .string(doseLabel(weeklyDoseMcg(p, nowMs), peptide))]))
+                    .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
             }
-            .font(.footnote)
             Text("\(hasStarted(p, nowMs) ? t("plan_started") : t("plan_starts")) \(formatDate(p.startedAt))"
                  + (run.map { " · " + runLengthLine($0) } ?? "")
                  + ((p.sites?.isEmpty == false) ? " · " + t("plan_rotating_sites", ["n": .number(Double(p.sites!.count))]) : ""))
@@ -210,6 +193,7 @@ struct ProtocolCard: View {
         }
         .card()
         .opacity(p.active ? 1 : 0.6)
+        .contextMenu { menuItems }
         .alert(t("ios_group_name_title"), isPresented: $naming) {
             TextField(t("ios_group_name_placeholder"), text: $groupName)
             Button(t("save")) {
@@ -225,14 +209,30 @@ struct ProtocolCard: View {
         }
     }
 
-    @ViewBuilder private func figures(_ p: DoseProtocol, _ s: Schedule, _ next: Millis?) -> some View {
-        Text(doseLabelPerDay(scheduledDoseMcg(p, nowMs), dosesPerDoseDay(s), store.data.peptide(p.peptideId))).monospacedDigit().foregroundStyle(Tone.tangerine.color)
-        Text(describeSchedule(s)).foregroundStyle(.secondary)
-        Text("\(trim(protocolDosesPerWeek(p, nowMs), 2)) \(t("plan_per_week"))").foregroundStyle(.tertiary)
-        if doseDaysPerWeek(s) > 1 {
-            Text(t("ios_weekly_total", ["dose": .string(doseLabel(weeklyDoseMcg(p, nowMs), store.data.peptide(p.peptideId)))])).monospacedDigit().foregroundStyle(.secondary)
+    /// Shared by the card's … button and a long press on the card.
+    @ViewBuilder private var menuItems: some View {
+        let p = protocol_
+        Button(action: onEdit) { Label(t("plan_edit_protocol"), systemImage: "pencil") }
+        Button { store.mutate { $0.updateProtocol(p.id) { $0.active.toggle() } } } label: {
+            Label(p.active ? t("plan_pause_protocol") : t("plan_resume_protocol"), systemImage: p.active ? "pause" : "play")
         }
-        if let next { Text("\(t("plan_next")) \(relativeTime(next, nowMs: nowMs))").foregroundStyle(.secondary) }
+        // Doses with no injection site can be logged together; a site has to be chosen each time.
+        if canJoinGroup(p) {
+            let current = store.data.group(of: p.id)
+            Menu {
+                ForEach(store.data.liveProtocolGroups.filter { $0.id != current?.id }) { g in
+                    Button(g.name) { store.mutate { $0.addToGroup(p.id, groupId: g.id) } }
+                }
+                Button { groupName = ""; renameId = nil; naming = true } label: { Label(t("ios_group_new"), systemImage: "plus") }
+            } label: { Label(t("ios_group_add"), systemImage: "square.stack") }
+            if let current {
+                Button { store.mutate { $0.removeFromGroup(p.id) } } label: {
+                    Label(t("ios_group_remove", ["name": .string(current.name)]), systemImage: "minus.circle")
+                }
+                Button { groupName = current.name; renameId = current.id; naming = true } label: { Label(t("ios_group_rename"), systemImage: "pencil") }
+            }
+        }
+        Button(role: .destructive) { confirmDelete = true } label: { Label(t("plan_delete_named", ["name": .string(p.name)]), systemImage: "trash") }
     }
 }
 

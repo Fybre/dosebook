@@ -72,7 +72,6 @@ struct StockView: View {
         let sealed = vials.filter { $0.state == .sealed }
         let open = vials.filter { $0.state == .reconstituted }
         let done = vials.filter { $0.state == .finished || $0.state == .discarded }
-        let totalMg = (sealed + open).reduce(0) { $0 + vialRemainingMcg($1) } / 1000
         let spend = totalSpend(vials, fallbackCurrency: currency, orders: mine.orders)
         let unused = sumByCurrency(sealed + open, remainingValue, fallbackCurrency: currency)
         let ctx = RowContext(data: data, now: now)
@@ -86,27 +85,23 @@ struct StockView: View {
         ScrollViewReader { proxy in
         GroupedList {
             if !vials.isEmpty {
+                runningOut(sealed + open, ctx: ctx)
                 Section {
-                    HStack(alignment: .top) {
-                        StatView(label: t("stock_sealed"), value: String(sealed.count))
-                        StatView(label: t("stock_open"), value: String(open.count), tone: .tangerine)
-                        StatView(label: t("stock_remaining"), value: "\(trim(totalMg, 2)) mg", tone: .sky)
-                    }
+                    Text(t("ios_stock_counts", ["open": .number(Double(open.count)), "sealed": .number(Double(sealed.count))]))
+                        .font(.subheadline)
+                    // One figure to a line, so large text never breaks a number in half.
                     if spend.pricedVials > 0 {
-                        HStack(alignment: .top) {
-                            StatView(label: t("stock_spent"), value: formatTotals(spend.byCurrency), tone: .grape)
-                            StatView(label: t("stock_still_in_vials"), value: formatTotals(unused), tone: .mint)
-                            if !spend.shippingByCurrency.isEmpty {
-                                StatView(label: t("stock_shipping"), value: formatTotals(spend.shippingByCurrency), tone: .sky)
-                            }
+                        LabeledContent(t("stock_spent"), value: formatTotals(spend.byCurrency))
+                        LabeledContent(t("stock_still_in_vials"), value: formatTotals(unused))
+                        if !spend.shippingByCurrency.isEmpty {
+                            LabeledContent(t("stock_shipping"), value: formatTotals(spend.shippingByCurrency))
                         }
                         Text(t("stock_priced_vials", ["n": .number(Double(spend.pricedVials))])
                              + (spend.unpricedVials > 0 ? t("stock_without_price", ["n": .number(Double(spend.unpricedVials))]) : "")
                              + "." + (spend.mixed ? t("stock_mixed_currency") : ""))
                             .font(.caption).foregroundStyle(.secondary)
                     }
-                    FooterRow { Text(t("stock_remaining_hint")) }
-                } footer: { FooterWrap { Text(t("stock_remaining_hint")) }}
+                }
             }
 
             if query.isEmpty && settings.waterAtBottom != true { waterShelf(mine, settings) }
@@ -187,6 +182,12 @@ struct StockView: View {
                         }
                         .buttonStyle(.plain)
                             .rowActions { Button(t("stock_delete"), role: .destructive) { store.mutate { $0.removeVial(v.id) } } }
+                        #if os(iOS)
+                        .contextMenu {
+                            Button { sheet = .history(v) } label: { Label(t("ios_vial_history"), systemImage: "clock") }
+                            Button(role: .destructive) { store.mutate { $0.removeVial(v.id) } } label: { Label(t("stock_delete"), systemImage: "trash") }
+                        }
+                        #endif
                     }
                 }
             }
@@ -305,6 +306,39 @@ struct StockView: View {
         }
     }
 
+    /// Each compound on the shelf that has a plan, the soonest to run out first.
+    @ViewBuilder private func runningOut(_ usable: [Vial], ctx: RowContext) -> some View {
+        let soon = Set(usable.map(\.peptideId)).compactMap { id -> (id: String, at: Millis?)? in
+            switch ctx.outlook(id) {
+            case .runsOut(let at): (id, at)
+            case .beyondHorizon: (id, nil)
+            case .unknown: nil
+            }
+        }.sorted { ($0.at ?? .infinity, $0.id) < ($1.at ?? .infinity, $1.id) }
+        if !soon.isEmpty {
+            Section(t("ios_stock_running_out")) {
+                ForEach(soon, id: \.id) { item in
+                    let days = item.at.map { max(0, ((startOfLocalDay($0) - startOfLocalDay(ctx.now)) / DAY_MS).rounded()) }
+                    let low = days.map { $0 <= ctx.data.settings.lowStockDays } ?? false
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(ctx.data.peptide(item.id)?.name ?? item.id).font(.subheadline.weight(.semibold))
+                            Text(item.at.map { t("ios_stock_runs_out_on", ["date": .string(formatDate($0, nowMs: ctx.now))]) } ?? t("ios_stock_over_year"))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let days {
+                            if low { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Tone.rose.color).accessibilityLabel(t("ios_day_low")) }
+                            Text(t("count_days", ["n": .number(days)])).font(.headline.monospacedDigit())
+                                .foregroundStyle(low ? Tone.rose.color : Color.primary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
     private var deleteAllVials: [Vial] {
         guard let id = deletingAll else { return [] }
         return store.data.mine.vials.filter { $0.peptideId == id }
@@ -366,6 +400,7 @@ struct StockView: View {
 struct RowContext {
     var data: AppData
     var now: Millis
+    var palette: Palette
     var scale: SyringeScale { (syringeById(data.settings.defaultSyringeId ?? "") ?? SYRINGES[2]).scale }
     private var active: [DoseProtocol] { data.mine.protocols.filter(\.active) }
 
@@ -383,6 +418,7 @@ struct RowContext {
         self.data = data
         self.now = now
         var out: [String: SupplyOutlook] = [:]
+        palette = TodayModel.palette(data, now: now)
         for id in Set(data.mine.vials.map(\.peptideId)) {
             guard let p = data.mine.protocols.first(where: { $0.active && $0.peptideId == id }) else { out[id] = .unknown; continue }
             let container = containerForDose(data.peptide(id)?.preparation, p.route)
@@ -391,6 +427,11 @@ struct RowContext {
         outlooks = out
     }
 
+    /// The colour the compound has on Now and its chart; grey when it has none there.
+    func tone(_ peptideId: String) -> Tone {
+        data.mine.protocols.first { $0.active && $0.peptideId == peptideId }.flatMap { palette.byProtocol[$0.id] }
+            ?? palette.byPeptide[peptideId] ?? .neutral
+    }
     func outlook(_ peptideId: String) -> SupplyOutlook { outlooks[peptideId] ?? .unknown }
     func shipping(_ v: Vial) -> Double { shippingShare(v, data.mine.vials, data.mine.orders) }
 }
@@ -436,8 +477,8 @@ private struct VialRow: View {
 
         HStack(alignment: .top, spacing: 12) {
             Group {
-                if pack { PackGlyph(fraction: st.fractionRemaining, state: v.state) }
-                else { VialGlyph(fraction: st.fractionRemaining, state: v.state) }
+                if pack { PackGlyph(fraction: st.fractionRemaining, state: v.state, tone: ctx.tone(v.peptideId).color) }
+                else { VialGlyph(fraction: st.fractionRemaining, state: v.state, tone: ctx.tone(v.peptideId).color) }
             }
             VStack(alignment: .leading, spacing: 5) {
                 FlowLayout(spacing: 6) {
@@ -460,7 +501,7 @@ private struct VialRow: View {
                     HStack(spacing: 12) {
                         ProgressView(value: fraction)
                             .progressViewStyle(.linear)
-                            .tint(Color.accentColor)
+                            .tint(ctx.tone(v.peptideId).color)
                             .accessibilityLabel(t("stock_remaining"))
                             .accessibilityValue(percent)
                         Text(percent)
@@ -469,6 +510,14 @@ private struct VialRow: View {
                             .accessibilityHidden(true)
                     }
                     .padding(.vertical, 6)
+                    // Said in words and a symbol: the colour belongs to the compound.
+                    if v.state == .reconstituted && fraction <= 0.2 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                            Text(t("ios_vial_nearly_empty"))
+                        }
+                            .font(.caption.weight(.semibold)).foregroundStyle(Tone.rose.color)
+                    }
                 }
 
                 if dose > 0 && v.state != .onOrder {
@@ -508,20 +557,7 @@ private struct VialRow: View {
                         .buttonStyle(.bordered)
                     }
                     Menu {
-                        if let onHistory { Button(action: onHistory) { Text(t("ios_vial_history")) }; Divider() }
-                        ForEach(actions.indices, id: \.self) { i in
-                            let a = actions[i]
-                            Button(action: a.run) { actionLabel(a) }
-                        }
-                        Divider()
-                        Button(role: .destructive, action: onDelete) {
-                            Label(t(many ? "stock_delete_one" : "stock_delete"), systemImage: "trash")
-                        }
-                        if let onDeleteAll, data.mine.vials.filter({ $0.peptideId == v.peptideId }).count > 1 {
-                            Button(role: .destructive, action: onDeleteAll) {
-                                Label(t("ios_stock_delete_all", ["name": .string(data.peptide(v.peptideId)?.name ?? v.peptideId)]), systemImage: "trash.slash")
-                            }
-                        }
+                        menuItems
                     } label: {
                         Label(t("more"), systemImage: "ellipsis")
                             .frame(minHeight: 32)
@@ -532,6 +568,34 @@ private struct VialRow: View {
             }
         }
         .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button(action: onEdit) { Label(t(many ? "ios_vial_edit_one" : "ios_vial_edit"), systemImage: "pencil") }
+            if many, let onEditAll, let g = group {
+                Button(action: onEditAll) { Label(t("ios_vial_edit_all", ["n": .number(Double(g.count))]), systemImage: "square.on.square") }
+            }
+            menuItems
+        }
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        let v = vial
+        let data = ctx.data
+        let many = (group?.count ?? 1) > 1
+        if let onHistory { Button(action: onHistory) { Text(t("ios_vial_history")) }; Divider() }
+        ForEach(actions.indices, id: \.self) { i in
+            let a = actions[i]
+            Button(action: a.run) { actionLabel(a) }
+        }
+        Divider()
+        Button(role: .destructive, action: onDelete) {
+            Label(t(many ? "stock_delete_one" : "stock_delete"), systemImage: "trash")
+        }
+        if let onDeleteAll, data.mine.vials.filter({ $0.peptideId == v.peptideId }).count > 1 {
+            Button(role: .destructive, action: onDeleteAll) {
+                Label(t("ios_stock_delete_all", ["name": .string(data.peptide(v.peptideId)?.name ?? v.peptideId)]), systemImage: "trash.slash")
+            }
+        }
     }
 
     // Text only: icon labels collapse to icon-only inside a list row's flow.

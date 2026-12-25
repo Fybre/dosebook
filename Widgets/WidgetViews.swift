@@ -73,6 +73,15 @@ struct DoseWidgetView: View {
         return (snapshot?.expected ?? 0) > 0 ? label("allDone", "All done today") : label("nothing", "Nothing scheduled")
     }
 
+    /// What the ring and the gauge show, in words.
+    private var progressText: String {
+        if snapshot?.paused == true { return label("paused", "Paused") }
+        let expected = max(0, (snapshot?.expected ?? 0) - (snapshot?.skipped ?? 0))
+        return label("ring", "{taken} of {expected} doses logged today")
+            .replacingOccurrences(of: "{taken}", with: "\(snapshot?.taken ?? 0)")
+            .replacingOccurrences(of: "{expected}", with: "\(expected)")
+    }
+
     private func ring(_ size: CGFloat, line: CGFloat) -> some View {
         let expected = max(1, (snapshot?.expected ?? 0) - (snapshot?.skipped ?? 0))
         let fraction = min(1, Double(snapshot?.taken ?? 0) / Double(expected))
@@ -86,6 +95,8 @@ struct DoseWidgetView: View {
             }
         }
         .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(progressText)
     }
 
     private func logButton(_ d: WidgetDose) -> some View {
@@ -95,6 +106,8 @@ struct DoseWidgetView: View {
                 .padding(.horizontal, 10).padding(.vertical, 5).background(widgetTeal, in: Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label("logAt", "Log dose due {time}")
+            .replacingOccurrences(of: "{time}", with: Date(timeIntervalSince1970: d.at / 1000).formatted(date: .omitted, time: .shortened)))
     }
 
     // MARK: Faces
@@ -135,7 +148,9 @@ struct DoseWidgetView: View {
                     ForEach(doses.prefix(3)) { d in
                         let p = phase(d)
                         HStack(spacing: 8) {
+                            // The dot's colour is the only mark of overdue or due, so it is named.
                             Circle().fill(phaseColor(p)).frame(width: 7, height: 7)
+                                .accessibilityElement().accessibilityLabel(phaseText(p))
                             if let day = day(d) { Text(day).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
                             time(d).font(.subheadline.weight(.semibold).monospacedDigit()).lineLimit(1).fixedSize()
                             Text(showNames ? "\(d.name)" : label("doseWord", "A dose")).font(.caption).lineLimit(1).truncationMode(.tail).privacySensitive().layoutPriority(1)
@@ -171,6 +186,7 @@ struct DoseWidgetView: View {
             Text("\(snapshot?.taken ?? 0)")
         }
         .gaugeStyle(.accessoryCircularCapacity)
+        .accessibilityLabel(progressText)
     }
 
     private var inline: some View {

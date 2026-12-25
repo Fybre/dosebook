@@ -77,6 +77,7 @@ struct SyringeView: View {
 struct VialGlyph: View {
     var fraction: Double
     var state: VialState
+    var tone: Color
 
     var body: some View {
         Canvas { ctx, size in
@@ -84,7 +85,7 @@ struct VialGlyph: View {
             let f = max(0, min(1, fraction.isFinite ? fraction : 0))
             let empty = state == .finished || state == .discarded, onOrder = state == .onOrder
             ctx.fill(Path(roundedRect: CGRect(x: 8 * s, y: 2 * s, width: 16 * s, height: 7 * s), cornerRadius: s),
-                     with: .color(empty || onOrder ? Color(.tertiaryLabel) : .orange))
+                     with: .color(empty || onOrder ? Color(.tertiaryLabel) : tone))
             var body = Path()
             body.move(to: CGPoint(x: 11 * s, y: 13 * s)); body.addLine(to: CGPoint(x: 11 * s, y: 18 * s)); body.addLine(to: CGPoint(x: 5 * s, y: 24 * s))
             body.addLine(to: CGPoint(x: 5 * s, y: 62 * s)); body.addQuadCurve(to: CGPoint(x: 8 * s, y: 65 * s), control: CGPoint(x: 5 * s, y: 65 * s))
@@ -96,7 +97,7 @@ struct VialGlyph: View {
                 ctx.fill(Path(roundedRect: CGRect(x: 6.2 * s, y: 52 * s, width: 19.6 * s, height: 11 * s), cornerRadius: s), with: .color(.primary.opacity(0.55)))
             } else if !onOrder, f > 0.01 {
                 let h = 38 * f
-                ctx.fill(Path(roundedRect: CGRect(x: 6.2 * s, y: (62 - h) * s, width: 19.6 * s, height: h * s), cornerRadius: s), with: .color(.orange.opacity(0.75)))
+                ctx.fill(Path(roundedRect: CGRect(x: 6.2 * s, y: (62 - h) * s, width: 19.6 * s, height: h * s), cornerRadius: s), with: .color(tone.opacity(0.75)))
             }
         }
         .frame(width: 22, height: 46)
@@ -108,6 +109,7 @@ struct VialGlyph: View {
 struct PackGlyph: View {
     var fraction: Double
     var state: VialState
+    var tone: Color
 
     var body: some View {
         Canvas { ctx, size in
@@ -117,15 +119,15 @@ struct PackGlyph: View {
             let card = Path(roundedRect: CGRect(x: 3 * s, y: 5 * s, width: 26 * s, height: 60 * s), cornerRadius: 3 * s)
             if !onOrder { ctx.fill(card, with: .color(Color(.tertiarySystemFill))) }
             ctx.stroke(card, with: .color(Color(.separator)), lineWidth: 1.2)
-            ctx.fill(Path(roundedRect: CGRect(x: 3 * s, y: 5 * s, width: 26 * s, height: 6 * s), cornerRadius: 3 * s), with: .color(empty || onOrder ? Color(.tertiaryLabel) : .orange))
+            ctx.fill(Path(roundedRect: CGRect(x: 3 * s, y: 5 * s, width: 26 * s, height: 6 * s), cornerRadius: 3 * s), with: .color(empty || onOrder ? Color(.tertiaryLabel) : tone))
             if state == .sealed {
-                ctx.fill(Path(roundedRect: CGRect(x: 6 * s, y: 15 * s, width: 20 * s, height: 46 * s), cornerRadius: 2 * s), with: .color(.orange.opacity(0.85)))
+                ctx.fill(Path(roundedRect: CGRect(x: 6 * s, y: 15 * s, width: 20 * s, height: 46 * s), cornerRadius: 2 * s), with: .color(tone.opacity(0.85)))
             } else {
                 for i in 0..<10 {
                     let col = i % 2
                     let full = i >= 10 - left
                     let r = CGRect(x: (11 + Double(col) * 10 - 3.9) * s, y: (13 + Double((i - col) / 2) * 11.5 - 3.9) * s, width: 7.8 * s, height: 7.8 * s)
-                    if full { ctx.fill(Path(ellipseIn: r), with: .color(.orange.opacity(0.85))) }
+                    if full { ctx.fill(Path(ellipseIn: r), with: .color(tone.opacity(0.85))) }
                     else { ctx.stroke(Path(ellipseIn: r), with: .color(Color(.separator)), lineWidth: 1.2) }
                 }
             }

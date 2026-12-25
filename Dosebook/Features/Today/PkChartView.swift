@@ -63,9 +63,21 @@ struct PkChartView: View {
             .chartYAxisLabel(t("ios_chart_axis"), position: .leading)
             .chartXSelection(value: $picked)
             .frame(height: 200).chartWhenActive(height: 200)
+            // Thousands of points mean nothing read out one by one: say where each level stands.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(t("ios_chart_spoken"))
+            .accessibilityValue(spoken(at))
             readout(at)
             if !compact { Text(t("now_curve_note")).font(.caption2).foregroundStyle(.secondary) }
         }
+    }
+
+    private func spoken(_ at: Millis) -> String {
+        if series.isEmpty { return t("ios_chart_all_hidden") }
+        let levels = series.map { s in
+            "\(s.label): " + t("now_percent_of_peak", ["pct": .string(jsToFixed(breakdownAt(at, s.doses, s.params, s.referenceMcg).total * 100, 0))])
+        }
+        return "\(formatDate(at)), \(formatTime(at)). " + levels.joined(separator: ". ")
     }
 
     @ViewBuilder private func readout(_ at: Millis) -> some View {
