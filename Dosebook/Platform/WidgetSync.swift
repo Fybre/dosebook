@@ -20,7 +20,7 @@ enum WidgetSync {
             // The same logs that decide what Now shows as due.
             let answered = mine.logs.filter { $0.protocolId == p.id || $0.peptideId == p.peptideId }
             var times = unloggedDoseTimes(p, answered, now, now + horizonMs)
-            let due = dueStatus(p, now, DueOptions(lastLoggedAt: answered.map(\.at).max()))
+            let due = dueStatus(p, now, DueOptions(lastLoggedAt: answered.map(\.answersAt).max()))
             if due.state != .none, let at = due.at, at <= now + horizonMs, !times.contains(at) { times.append(at) }
             for at in times {
                 let mcg = scheduledDoseMcg(p, at)

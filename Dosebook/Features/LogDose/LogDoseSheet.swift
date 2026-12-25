@@ -70,6 +70,7 @@ struct LogDoseSheet: View {
     var body: some View {
         ScrollViewReader { proxy in
         Form {
+            if container == .vial, let p = peptide { vialHeader(p) }
             let active = mine.protocols.filter(\.active)
             if !active.isEmpty || protocol_ != nil {
                 Section {
@@ -276,6 +277,29 @@ struct LogDoseSheet: View {
             Text(canConvert ? t("log_unit_worth", ["mcg": .string(trim(mcgPerUnitOfScale(conc, syringe.scale), 2)), "marks": .string(t("count_units", ["n": .number(syringe.graduationUnits)]))])
                  : t("log_reconstitute_first"))
                 .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    /// The compound being logged beside the vial it comes from.
+    private func vialHeader(_ p: Peptide) -> some View {
+        // An edited dose has already left its vial, so there is nothing more to mark off.
+        let taking = editing == nil && !skipped ? doseMcg : 0
+        let tone = protocol_.map { TodayModel.palette(store.data, now: nowMillis()).byProtocol[$0.id] ?? .sky } ?? .sky
+        return Section {
+            HStack(spacing: 14) {
+                VialLevel(vial: vial, tone: tone.color, doseMcg: taking, width: 40)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(p.name).font(.headline)
+                    if doseMcg > 0 { Text(doseLabel(doseMcg, p)).font(.subheadline).monospacedDigit() }
+                    if let v = vial {
+                        let st = vialStatus(v)
+                        Text(v.state == .reconstituted && v.diluentMl != nil ? t("log_ml_left", ["ml": .string(trim(st.remainingMl, 2))]) : t("stock_sealed"))
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text(t("log_no_vial_in_stock")).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
     }
 

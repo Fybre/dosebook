@@ -52,7 +52,7 @@ struct TodayCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            HStack(alignment: .top, spacing: 6) {
+            HStack(alignment: .top, spacing: 0) {
                 ForEach(week, id: \.day) { d in
                     let isToday = d.day == startOfLocalDay(now)
                     let idle = d.owed == 0
@@ -70,7 +70,6 @@ struct TodayCard: View {
                                             .frame(height: g.size.height * d.fraction).frame(maxHeight: .infinity, alignment: .bottom)
                                     }
                                 }
-                                if isToday { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary, lineWidth: 1.5) }
                                 if missed {
                                     RoundedRectangle(cornerRadius: 8).strokeBorder(Tone.rose.color, lineWidth: 2)
                                     // Colour alone says "missed"; with Differentiate Without Color on, a mark says it too.
@@ -82,6 +81,9 @@ struct TodayCard: View {
                             Text(String(formatWeekday(d.day).prefix(2))).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.5)
                                 .foregroundStyle(isToday ? .primary : missed ? Tone.rose.color : .secondary)
                         }
+                        // One ring round today's square and its name. Every day has the room, so they stay level.
+                        .padding(4)
+                        .overlay { if isToday { RoundedRectangle(cornerRadius: 11).strokeBorder(Color.accentColor, lineWidth: 2) } }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

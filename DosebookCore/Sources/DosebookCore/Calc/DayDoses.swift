@@ -14,9 +14,8 @@ public struct DayDose: Identifiable, Equatable, Sendable {
 }
 
 /// Today's doses across the active protocols, in time order. A logged dose keeps the place
-/// of the slot it answered. `slots` says which slot a log was made from, when that is known.
-public func dayDoses(_ protocols: [DoseProtocol], _ logs: [DoseLog], _ nowMs: Millis,
-                     slots: [String: Millis] = [:]) -> [DayDose] {
+/// of the slot it answered.
+public func dayDoses(_ protocols: [DoseProtocol], _ logs: [DoseLog], _ nowMs: Millis) -> [DayDose] {
     let start = startOfLocalDay(nowMs), end = endOfLocalDay(nowMs)
     var out: [DayDose] = []
     var claimed = Set<String>()
@@ -37,7 +36,7 @@ public func dayDoses(_ protocols: [DoseProtocol], _ logs: [DoseLog], _ nowMs: Mi
         for l in today {
             claimed.insert(l.id)
             let at: Millis
-            if let known = slots[l.id] {
+            if let known = l.slotAt {
                 at = known
             } else {
                 at = free.filter { $0 <= l.at || unloggedDoseTimes(p, [l], $0, $0).isEmpty }
@@ -54,7 +53,7 @@ public func dayDoses(_ protocols: [DoseProtocol], _ logs: [DoseLog], _ nowMs: Mi
             pending[at] = at <= nowMs ? .overdue : .later
         }
         // The one the rest of the app calls due, which may be left over from an earlier day.
-        let due = dueStatus(p, nowMs, DueOptions(lastLoggedAt: answering.map(\.at).max()))
+        let due = dueStatus(p, nowMs, DueOptions(lastLoggedAt: answering.map(\.answersAt).max()))
         if due.state == .overdue || due.state == .dueNow, let at = due.at, at < start || free.contains(at) {
             pending[at] = due.state == .overdue ? .overdue : .due
         }

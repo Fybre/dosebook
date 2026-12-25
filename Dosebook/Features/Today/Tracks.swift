@@ -89,7 +89,7 @@ enum TodayModel {
             let lastLog = taken.max { $0.at < $1.at }
             let target = scheduledDoseMcg(p, now)
             // A skip answers the slot, so it counts for what is due; it is not a dose for the curve.
-            let due = dueStatus(p, now, DueOptions(lastLoggedAt: answered.map(\.at).max()))
+            let due = dueStatus(p, now, DueOptions(lastLoggedAt: answered.map(\.answersAt).max()))
             let stock = stockFor(mine.vials, p.peptideId, target, now, containerForDose(peptide?.preparation, p.route))
             let reference = (lastLog?.doseMcg).flatMap { $0 > 0 ? $0 : nil } ?? (target > 0 ? target : 1)
             let parts = peptide.map { isBlend($0) ? decomposeDose($0, target, resolve: { data.peptide($0) }, dosesPerWeek: protocolDosesPerWeek(p, now)) : [] } ?? []

@@ -429,9 +429,27 @@ public struct AdherenceWindow: Equatable, Sendable {
 public protocol LogLike {
     var at: Millis { get }
     var isSkipped: Bool { get }
+    /// The scheduled time this was logged against, when that is known.
+    var slotAt: Millis? { get }
 }
 
-extension DoseLog: LogLike {}
+extension LogLike {
+    public var slotAt: Millis? { nil }
+    /// The moment to compare with the schedule: the dose it answered, else when it was logged.
+    public var answersAt: Millis { slotAt ?? at }
+}
+
+extension DoseLog: LogLike {
+    /// In `extra`, so backups and sync carry it and older builds ignore it. Ignored once the
+    /// log has been moved far from it.
+    public var slotAt: Millis? {
+        get {
+            guard case .number(let n)? = extra["iosSlotAt"], abs(n - at) <= 36 * HOUR_MS else { return nil }
+            return n
+        }
+        set { if let newValue { extra["iosSlotAt"] = .number(newValue) } else { extra.removeValue(forKey: "iosSlotAt") } }
+    }
+}
 
 public struct LogStamp: LogLike, Sendable {
     public var at: Millis
@@ -482,7 +500,8 @@ public func unloggedDoseTimes<L: LogLike>(_ p: DoseProtocol, _ logs: [L], _ from
         if !slotIsKnowable(p, at) { return false }
         let before = protocolPreviousDoseTime(p, at - 1)
         let early = earlyWindowMs(before.map { at - $0 }, tolerance)
-        return !logs.contains { $0.at >= at - early && $0.at <= at }
+        // A log made against a time answers that one only; otherwise one taken a little ahead counts.
+        return !logs.contains { l in l.slotAt.map { $0 == at } ?? (l.at >= at - early && l.at <= at) }
     }
 }
 

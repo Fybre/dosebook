@@ -136,7 +136,9 @@ struct DayDosesTests {
     @Test func aKnownSlotWinsOverTheNearestOne() {
         let now = local(2026, 6, 1, 20, 30)
         let log = DoseLog(id: "l", profileId: "me", protocolId: "p1", peptideId: "x", at: now, doseMcg: 100, route: .subcutaneous)
-        let rows = dayDoses(protocols(), [log], now, slots: ["l": local(2026, 6, 1, 9, 0)])
+        var bound = log
+        bound.slotAt = local(2026, 6, 1, 9, 0)
+        let rows = dayDoses(protocols(), [bound], now)
         #expect(rows.first { $0.log != nil }?.at == local(2026, 6, 1, 9, 0))
     }
 }
@@ -157,5 +159,22 @@ struct DayDosesLeftOverTests {
         let rows = dayDoses([p], [log], local(2026, 6, 1, 9, 0))
         #expect(rows.map(\.state) == [.taken, .later])
         #expect(rows.last?.at == local(2026, 6, 1, 23, 0))
+    }
+}
+
+@Suite("Day checklist, one log one dose")
+struct DayDosesOneLogTests {
+    @Test func takingTheMorningDoseLateLeavesTheEveningOne() {
+        let p = makeProtocol(startedAt: local(2026, 1, 1), schedule: Schedule(kind: .daily, timesOfDay: ["07:00", "19:00"]))
+        let now = local(2026, 6, 1, 16, 43)
+        var log = DoseLog(id: "l", profileId: "me", protocolId: "p1", peptideId: "x", at: now, doseMcg: 100, route: .subcutaneous)
+        log.slotAt = local(2026, 6, 1, 7, 0)
+        let rows = dayDoses([p], [log], now)
+        // Within a few hours of its time, so the app calls it due.
+        #expect(rows.map(\.state) == [.taken, .due])
+        // The reminders and the day's count agree: the evening dose is still to come.
+        #expect(unloggedDoseTimes(p, [log], now, local(2026, 6, 1, 23, 59)) == [local(2026, 6, 1, 19, 0)])
+        let day = dayBreakdown([p], [log], now, nowMs: now)
+        if case .taken = day.protocols[0].slots[0].1 {} else { Issue.record("the morning slot should be the taken one") }
     }
 }

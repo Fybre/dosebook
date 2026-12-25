@@ -531,7 +531,8 @@
     "ios_detail_next": "Next dose",
     "ios_detail_sites": "Sites",
     "ios_detail_stock": "Stock",
-    "ios_plan_search": "Search protocols"
+    "ios_plan_search": "Search protocols",
+    "ios_vial_percent": "Vial {pct}% full"
   },
   "de": {
     "mac_updates_title": "App-Updates",
@@ -1065,7 +1066,8 @@
     "ios_detail_next": "Nächste Dosis",
     "ios_detail_sites": "Stellen",
     "ios_detail_stock": "Vorrat",
-    "ios_plan_search": "Protokolle suchen"
+    "ios_plan_search": "Protokolle suchen",
+    "ios_vial_percent": "Fläschchen zu {pct} % voll"
   },
   "sl": {
     "mac_updates_title": "Posodobitve aplikacije",
@@ -1607,7 +1609,8 @@
     "ios_detail_next": "Naslednji odmerek",
     "ios_detail_sites": "Mesta",
     "ios_detail_stock": "Zaloga",
-    "ios_plan_search": "Išči protokole"
+    "ios_plan_search": "Išči protokole",
+    "ios_vial_percent": "Viala {pct} % polna"
   },
   "pl": {
     "mac_updates_title": "Aktualizacje aplikacji",
@@ -2149,6 +2152,7 @@
     "ios_detail_next": "Następna dawka",
     "ios_detail_sites": "Miejsca",
     "ios_detail_stock": "Zapas",
-    "ios_plan_search": "Szukaj protokołów"
+    "ios_plan_search": "Szukaj protokołów",
+    "ios_vial_percent": "Fiolka pełna w {pct}%"
   }
 }

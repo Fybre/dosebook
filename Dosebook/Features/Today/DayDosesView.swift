@@ -15,13 +15,11 @@ struct DayDosesView: View {
     var onChanged: () -> Void
 
     @State private var expanded: Set<String> = []
-    /// Which slot each dose logged here answered, so its line does not move.
-    @State private var slots: [String: Millis] = [:]
     @State private var undoing: DayDose?
     @State private var early: DayDose?
 
     private var rows: [DayDose] {
-        dayDoses(tracks.map(\.protocol_), store.data.mine.logs, now, slots: slots)
+        dayDoses(tracks.map(\.protocol_), store.data.mine.logs, now)
             .filter { showLater || $0.state != .later }
     }
 
@@ -39,7 +37,7 @@ struct DayDosesView: View {
         }
         .confirmationDialog(t("ios_day_undo_title"), isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }), titleVisibility: .visible) {
             Button(t("now_undo"), role: .destructive) {
-                if let id = undoing?.log?.id { store.mutate { $0.removeLog(id) }; slots[id] = nil; onChanged() }
+                if let id = undoing?.log?.id { store.mutate { $0.removeLog(id) }; onChanged() }
                 undoing = nil
             }
             Button(t("cancel"), role: .cancel) { undoing = nil }
@@ -85,6 +83,21 @@ struct DayDosesView: View {
         .card()
     }
 
+    /// The vial this dose comes out of, filled to what is left; packs and sprays get a symbol.
+    @ViewBuilder private func container(_ row: DayDose, _ track: Track) -> some View {
+        let data = store.data
+        let kind = containerForDose(track.peptide?.preparation, track.protocol_.route)
+        if kind == .vial {
+            let vial = row.log != nil
+                ? data.mine.vials.first { $0.id == row.log?.vialId }
+                : data.chosenVial(for: track.protocol_, now) ?? pickVialForDose(data.mine.vials, track.protocol_.peptideId, track.targetMcg, now, kind)
+            VialLevel(vial: vial, tone: track.tone.color)
+        } else {
+            Image(systemName: kind == .pack ? "pills.fill" : "nose").font(.footnote).foregroundStyle(track.tone.color)
+                .accessibilityHidden(true)
+        }
+    }
+
     private func dose(_ row: DayDose, _ track: Track) -> String {
         let mcg = row.log?.doseMcg ?? track.targetMcg
         return blendTotalLabel(mcg, track.peptide) ?? doseLabel(mcg, track.peptide)
@@ -92,7 +105,7 @@ struct DayDosesView: View {
 
     private func status(_ row: DayDose) -> Text {
         switch row.state {
-        case .overdue: Text("\(t("due_overdue")) · \(relativeTime(row.at, nowMs: now))").foregroundColor(Tone.rose.color)
+        case .overdue: Text("\(t("due_overdue")) · \(row.at >= startOfLocalDay(now) ? formatTime(row.at) : relativeTime(row.at, nowMs: now))").foregroundColor(Tone.rose.color)
         case .due: Text("\(t("due_now")) · \(formatTime(row.at))").foregroundColor(Tone.tangerine.color)
         case .later: Text(formatTime(row.at))
         case .taken: Text(t("ios_day_taken", ["time": .string(formatTime(row.log?.at ?? row.at))]))
@@ -106,7 +119,7 @@ struct DayDosesView: View {
         return HStack(spacing: 10) {
             Button { withAnimation { toggle(row.id) } } label: {
                 HStack(spacing: 10) {
-                    Circle().fill(track.tone.color).frame(width: 8, height: 8).opacity(done ? 0.4 : 1)
+                    container(row, track).opacity(done ? 0.4 : 1).frame(width: 20)
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(spacing: 5) {
                             Text(track.name).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -196,7 +209,7 @@ struct DayDosesView: View {
         }
         .font(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.leading, 18).padding(.bottom, 10)
+        .padding(.leading, 30).padding(.bottom, 10)
     }
 
     private func toggle(_ id: String) {
@@ -219,22 +232,20 @@ struct DayDosesView: View {
 
     private func log(_ track: Track, _ row: DayDose, site: InjectionSite?) {
         let p = track.protocol_
-        let id = store.mutate { d in
-            d.addLog(DoseLog(id: "", profileId: "", protocolId: p.id, peptideId: p.peptideId, at: nowMillis(), doseMcg: track.targetMcg,
-                             route: p.route, site: routeHasSite(p.route) ? site : nil))
-        }
-        slots[id] = row.at
+        var entry = DoseLog(id: "", profileId: "", protocolId: p.id, peptideId: p.peptideId, at: nowMillis(), doseMcg: track.targetMcg,
+                            route: p.route, site: routeHasSite(p.route) ? site : nil)
+        entry.slotAt = row.at
+        store.mutate { _ = $0.addLog(entry) }
         onChanged()
     }
 
     /// A skipped dose is a record, not a gap. Dated at its slot, so it answers that one.
     private func skip(_ track: Track, _ row: DayDose) {
         let p = track.protocol_
-        let id = store.mutate { d in
-            d.addLog(DoseLog(id: "", profileId: "", protocolId: p.id, peptideId: p.peptideId, at: row.at,
-                             doseMcg: track.targetMcg, route: p.route, skipped: true))
-        }
-        slots[id] = row.at
+        var entry = DoseLog(id: "", profileId: "", protocolId: p.id, peptideId: p.peptideId, at: row.at,
+                            doseMcg: track.targetMcg, route: p.route, skipped: true)
+        entry.slotAt = row.at
+        store.mutate { _ = $0.addLog(entry) }
         onChanged()
     }
 }

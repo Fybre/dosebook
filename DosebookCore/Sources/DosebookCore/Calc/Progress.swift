@@ -71,7 +71,15 @@ public func dayBreakdown(_ protocols: [DoseProtocol], _ logs: [DoseLog], _ dayMs
         guard !times[i].isEmpty else { return nil }
         var open = Array(times[i].indices)
         var answered: [Int: DoseLog] = [:]
+        // Logs made against a time take it first; the rest take the nearest one left.
+        var rest: [DoseLog] = []
         for l in credited[i].stableSorted(by: { $0.at < $1.at }) {
+            if let k = open.first(where: { times[i][$0] == l.slotAt }) {
+                answered[k] = l
+                open.removeAll { $0 == k }
+            } else { rest.append(l) }
+        }
+        for l in rest {
             guard let best = open.min(by: { abs(times[i][$0] - l.at) < abs(times[i][$1] - l.at) }) else { break }
             answered[best] = l
             open.removeAll { $0 == best }
