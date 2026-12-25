@@ -2,6 +2,8 @@
   "en": {
     "ios_day_later_today": "Later today · {time}",
     "ios_vial_nearly_empty": "Nearly empty",
+    "ios_stock_show_all": "Show all {n}",
+    "ios_stock_show_fewer": "Show fewer",
     "ios_stock_running_out": "Running out first",
     "ios_stock_runs_out_on": "Runs out {date}",
     "ios_stock_over_year": "More than a year",
@@ -547,6 +549,8 @@
   "de": {
     "ios_day_later_today": "Später heute · {time}",
     "ios_vial_nearly_empty": "Fast leer",
+    "ios_stock_show_all": "Alle {n} anzeigen",
+    "ios_stock_show_fewer": "Weniger anzeigen",
     "ios_stock_running_out": "Zuerst aufgebraucht",
     "ios_stock_runs_out_on": "Aufgebraucht am {date}",
     "ios_stock_over_year": "Mehr als ein Jahr",
@@ -1092,6 +1096,8 @@
   "sl": {
     "ios_day_later_today": "Kasneje danes · {time}",
     "ios_vial_nearly_empty": "Skoraj prazna",
+    "ios_stock_show_all": "Pokaži vse ({n})",
+    "ios_stock_show_fewer": "Pokaži manj",
     "ios_stock_running_out": "Najprej zmanjka",
     "ios_stock_runs_out_on": "Zmanjka {date}",
     "ios_stock_over_year": "Več kot leto",
@@ -1645,6 +1651,8 @@
   "pl": {
     "ios_day_later_today": "Później dziś · {time}",
     "ios_vial_nearly_empty": "Prawie pusta",
+    "ios_stock_show_all": "Pokaż wszystkie ({n})",
+    "ios_stock_show_fewer": "Pokaż mniej",
     "ios_stock_running_out": "Skończą się najpierw",
     "ios_stock_runs_out_on": "Skończy się {date}",
     "ios_stock_over_year": "Ponad rok",

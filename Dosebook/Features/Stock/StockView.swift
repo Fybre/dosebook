@@ -12,6 +12,8 @@ struct StockView: View {
     @State private var finishing: Vial?
     @State private var now = nowMillis()
     @State private var search = ""
+    @State private var showAllRunningOut = false
+    private static let runningOutShown = 3
     @State private var typeFilter: StockTypeFilter = .all
     /// The Mac can show the shelf as a table instead of rows.
     @AppStorage("bench.stock.table") private var tableOn = false
@@ -317,7 +319,7 @@ struct StockView: View {
         }.sorted { ($0.at ?? .infinity, $0.id) < ($1.at ?? .infinity, $1.id) }
         if !soon.isEmpty {
             Section(t("ios_stock_running_out")) {
-                ForEach(soon, id: \.id) { item in
+                ForEach(showAllRunningOut ? soon : Array(soon.prefix(Self.runningOutShown)), id: \.id) { item in
                     let days = item.at.map { max(0, ((startOfLocalDay($0) - startOfLocalDay(ctx.now)) / DAY_MS).rounded()) }
                     let low = days.map { $0 <= ctx.data.settings.lowStockDays } ?? false
                     HStack {
@@ -334,6 +336,15 @@ struct StockView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                }
+                if soon.count > Self.runningOutShown {
+                    Button {
+                        withAnimation { showAllRunningOut.toggle() }
+                    } label: {
+                        Label(showAllRunningOut ? t("ios_stock_show_fewer") : t("ios_stock_show_all", ["n": .number(Double(soon.count))]),
+                              systemImage: showAllRunningOut ? "chevron.up" : "chevron.down")
+                            .font(.subheadline)
+                    }
                 }
             }
         }
